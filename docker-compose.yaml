@@ -1,0 +1,66 @@
+services:
+  mongo:
+    image: mongo:8.3.9 # pas de version alpine
+    container_name: livraison-mongo-db
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-volume:/data/db
+      # Copie copie data.json dans /home de conteneur
+      # - ./data.json:/home/data.json
+    networks:
+      - mongo-net
+
+  redis:
+    image: redis:8.10.3-alpine # a voir si on prend version OG
+    container_name: livraison-redis-db
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-volume:/data/db
+    networks:
+      - redis-net
+
+  cassandra:
+    image: cassandra:5.0.9
+    container_name: livraison-cassandra-db
+    ports:
+      - "9042:9042"
+    volumes:
+      - cassandra-volume:/data/db
+    networks:
+      - cassandra-net
+
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: livraison-neo4j-db
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4j-volume:/data/db
+    networks:
+      - neo4j-net
+    environment:
+      - NEO4J_AUTH=neo4j/password
+
+volumes:
+  mongo-volume:
+    name: mongo-volume
+  redis-volume:
+    name: redis-volume
+  cassandra-volume:
+    name: cassandra-volume
+  neo4j-volume:
+    name: neo4j-volume
+
+networks:
+  mongo-net:
+    driver: bridge
+  redis-net:
+    driver: bridge
+  cassandra-net:
+    driver: bridge
+  neo4j-net:
+    driver: bridge
+
