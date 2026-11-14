@@ -5,7 +5,7 @@ services:
     ports:
       - "27017:27017"
     volumes:
-      - mongo-volume:/data/db
+      - mongo-volume-dropmeal:/data/db
       # Copie copie data.json dans /home de conteneur
       # - ./data.json:/home/data.json
     networks:
@@ -17,7 +17,7 @@ services:
     ports:
       - "6379:6379"
     volumes:
-      - redis-volume:/data/db
+      - redis-volume-dropmeal:/data/db
     networks:
       - redis-net
 
@@ -27,7 +27,7 @@ services:
     ports:
       - "9042:9042"
     volumes:
-      - cassandra-volume:/data/db
+      - cassandra-volume-dropmeal:/data/db
     networks:
       - cassandra-net
 
@@ -38,21 +38,21 @@ services:
       - "7474:7474"
       - "7687:7687"
     volumes:
-      - neo4j-volume:/data/db
+      - neo4j-volume-dropmeal:/data/db
     networks:
       - neo4j-net
     environment:
       - NEO4J_AUTH=neo4j/password
 
 volumes:
-  mongo-volume:
-    name: mongo-volume
-  redis-volume:
-    name: redis-volume
-  cassandra-volume:
-    name: cassandra-volume
-  neo4j-volume:
-    name: neo4j-volume
+  mongo-volume-dropmeal:
+    name: mongo-volume-dropmeal
+  redis-volume-dropmeal:
+    name: redis-volume-dropmeal
+  cassandra-volume-dropmeal:
+    name: cassandra-volume-dropmeal
+  neo4j-volume-dropmeal:
+    name: neo4j-volume-dropmeal
 
 networks:
   mongo-net:
