@@ -34,6 +34,78 @@ application de livraison, bute est de faire la manipulation des diferent base de
 ... (metre une UML etc)
 
 
+MongoDB :
+```mermaid
+classDiagram
+    class Restaurant {
+        <<Collection>>
+        +ObjectId _id
+        +String name
+        +String gradeG
+        +Adresse adresse
+        +Menu[] menu
+    }
+
+    class Adresse {
+        <<Embedded>>
+        +String rue
+        +String code_postal
+        +String ville
+    }
+
+    class Menu {
+        <<Embedded>>
+        +ObjectId id
+        +String name
+        +Float prix
+        +String recette
+    }
+
+    Restaurant *-- "1" Adresse : possède
+    Restaurant *-- "0..*" Menu : propose
+```
+
+
+
+Neo4j:
+(intersection) -[Route]-> (intersection)
+
+intersection {
+    id
+    latitude
+    longitude
+    osmid
+}
+
+Route {
+    id
+    length
+    name
+}
+
+Cassandra {
+    id
+    idCommande
+    idUser {
+        longitude
+        altitude
+        name
+    }
+    temps
+    statut 
+}
+
+Redis -> promo (a voire)
+
+--
+
+
+
+
+
+
+
+
 # les membres:
 - Amine
 - Claver
