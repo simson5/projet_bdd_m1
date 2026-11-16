@@ -33,8 +33,8 @@ application de livraison, bute est de faire la manipulation des diferent base de
 ## Mise en œuvre
 ... (metre une UML etc)
 
-
-MongoDB :
+### Models :
+#### MongoDB :
 ```mermaid
 classDiagram
     class Restaurant {
@@ -65,41 +65,73 @@ classDiagram
     Restaurant *-- "0..*" Menu : propose
 ```
 
+#### Neo4j :
+```mermaid
+flowchart LR
+    I1(["<b>Intersection A</b>
+    id : UUID
+    latitude : Float
+    longitude : Float
+    osmid : String"])
+    I2(["<b>Intersection B</b>"])
 
+    I1 -- "<b>[ROUTE]</b>
+    id : UUID
+    length : Float
+    name : String" --> I2
+```
 
-Neo4j:
-(intersection) -[Route]-> (intersection)
-
-intersection {
-    id
-    latitude
-    longitude
-    osmid
-}
-
-Route {
-    id
-    length
-    name
-}
-
-Cassandra {
-    id
-    idCommande
-    idUser {
-        longitude
-        altitude
-        name
+#### Cassandra :
+```mermaid
+classDiagram
+    class Commandes {
+        +UUID id PK
+        +UUID id_commande
+        +InfoUser id_user
+        +Timestamp temps
+        +String statut
     }
-    temps
-    statut 
-}
 
-Redis -> promo (a voire)
+    class InfoUser {
+        <<UDT / Frozen>>
+        +Double longitude
+        +Double altitude
+        +String name
+    }
+
+    Commandes *-- InfoUser : contient
+```
+
+
+#### Redis -> promo (a voire)
 
 --
 
+### Architecture
+```mermaid
+flowchart TD
+    Admin["👨‍💼 Admin"]
+    Client["📱 Client"]
+    API["⚙️ API Centrale (Orchestrateur)"]
 
+    Mongo[("🍃 MongoDB\n(Catalogue & Disponibilités)")]
+    Neo4j[("🕸️ Neo4j\n(Graphe des Routes)")]
+    Cassandra[("👁️ Cassandra\n(Historique)")]
+
+    %% Flux Admin
+    Admin -- "Mise a jours d'un élément" --> API
+    API -- "Mise a jours d'un élément" --> Mongo
+    API -- "Mise a jours d'un élément" --> Neo4j
+
+    %% Flux Client
+    Client -- "Consulte les élément" --> API
+    Mongo -- "Renvoie la catalogue" --> API
+
+    %% Flux Commande
+    Client -- "Passer un commande" --> API
+    Neo4j -- "Renvoie temps de trajet" --> API
+    API -- "Enregistre statut 'DEPART'/'ARRIVE'" --> Cassandra
+```
 
 
 
