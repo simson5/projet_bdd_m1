@@ -2,7 +2,7 @@
 
 taper dans terminal:
 ```
-docker compose run
+docker compose up -d
 ```
 
 /!\ demarer docker desktop si sur windows
@@ -36,3 +36,33 @@ dans navigeteur taper
 ```
 http://localhost:7474/
 ```
+
+(identifiant : `neo4j` / mot de passe : `password`)
+
+tester le plugin Graph Data Science (GDS) de neo4j :
+```
+docker compose exec neo4j cypher-shell -u neo4j -p password "RETURN gds.version()"
+```
+
+## arreter les serveurs
+
+garder les donnees :
+```
+docker compose down
+```
+
+tout effacer (supprime aussi les volumes, donc les donnees) :
+```
+docker compose down -v
+```
+
+/!\ au premier demarrage, neo4j telecharge le plugin GDS : il faut une connexion internet et attendre un peu avant qu'il reponde.
+
+## reseau (pour l'API)
+
+les 4 bdd sont sur le meme reseau docker `dropmeal-net`.
+
+- API lancee sur la machine (python dans le terminal) : utiliser `localhost`
+  (`mongodb://localhost:27017`, `redis://localhost:6379`, `localhost:9042`, `bolt://localhost:7687`)
+- API lancee dans un conteneur : l'ajouter au reseau `dropmeal-net` et utiliser le nom du service
+  (`mongodb://mongo:27017`, `redis://redis:6379`, `cassandra:9042`, `bolt://neo4j:7687`)
