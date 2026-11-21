@@ -9,7 +9,7 @@ services:
       # Copie copie data.json dans /home de conteneur
       # - ./data.json:/home/data.json
     networks:
-      - mongo-net
+      - dropmeal-net
 
   redis:
     image: redis:8.10.3-alpine # a voir si on prend version OG
@@ -17,9 +17,9 @@ services:
     ports:
       - "6379:6379"
     volumes:
-      - redis-volume-dropmeal:/data/db
+      - redis-volume-dropmeal:/data
     networks:
-      - redis-net
+      - dropmeal-net
 
   cassandra:
     image: cassandra:5.0.9
@@ -27,9 +27,9 @@ services:
     ports:
       - "9042:9042"
     volumes:
-      - cassandra-volume-dropmeal:/data/db
+      - cassandra-volume-dropmeal:/var/lib/cassandra
     networks:
-      - cassandra-net
+      - dropmeal-net
 
   neo4j:
     image: neo4j:5.26-community
@@ -38,11 +38,13 @@ services:
       - "7474:7474"
       - "7687:7687"
     volumes:
-      - neo4j-volume-dropmeal:/data/db
+      - neo4j-volume-dropmeal:/data
     networks:
-      - neo4j-net
+      - dropmeal-net
     environment:
       - NEO4J_AUTH=neo4j/password
+      - NEO4J_PLUGINS=["graph-data-science"]
+      - NEO4J_dbms_security_procedures_unrestricted=gds.*
 
 volumes:
   mongo-volume-dropmeal:
@@ -55,12 +57,6 @@ volumes:
     name: neo4j-volume-dropmeal
 
 networks:
-  mongo-net:
+  dropmeal-net:
+    name: dropmeal-net
     driver: bridge
-  redis-net:
-    driver: bridge
-  cassandra-net:
-    driver: bridge
-  neo4j-net:
-    driver: bridge
-
