@@ -66,3 +66,14 @@ les 4 bdd sont sur le meme reseau docker `dropmeal-net`.
   (`mongodb://localhost:27017`, `redis://localhost:6379`, `localhost:9042`, `bolt://localhost:7687`)
 - API lancee dans un conteneur : l'ajouter au reseau `dropmeal-net` et utiliser le nom du service
   (`mongodb://mongo:27017`, `redis://redis:6379`, `cassandra:9042`, `bolt://neo4j:7687`)
+
+## creer les tables cassandra
+
+```
+docker compose exec -T cassandra cqlsh < cassandra/schema.cql
+```
+
+(optionnel) inserer une commande d'exemple et lancer les 5 requetes :
+```
+docker compose exec -T cassandra cqlsh < cassandra/exemple.cql
+```
