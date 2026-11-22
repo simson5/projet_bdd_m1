@@ -35,35 +35,76 @@ application de livraison, bute est de faire la manipulation des diferent base de
 
 ### Models :
 #### MongoDB :
+Base `livraison`. Schema (validation `$jsonSchema` + index) : [`mongo/schema.js`](mongo/schema.js), exemple de bout en bout : [`mongo/exemple.js`](mongo/exemple.js).
+
+- `restaurants` : le **menu est integre** au restaurant (petit, toujours lu avec lui : une seule lecture).
+- `avis` : **collection separee** (nombre d'avis illimite, un document MongoDB est limite a 16 Mo). La note du restaurant (`note.somme`, `note.nb_avis`, `note.moyenne`) est mise a jour a chaque avis, en une requete.
+
 ```mermaid
 classDiagram
     class Restaurant {
-        <<Collection>>
+        <<Collection restaurants>>
         +ObjectId _id
-        +String name
-        +String gradeG
+        +String nom
+        +String[] types_cuisine
         +Adresse adresse
-        +Menu[] menu
+        +Boolean ouvert
+        +Note note
+        +Plat[] menu
     }
-
     class Adresse {
         <<Embedded>>
         +String rue
         +String code_postal
         +String ville
+        +GeoJSON position
     }
-
-    class Menu {
+    class Note {
         <<Embedded>>
-        +ObjectId id
-        +String name
-        +Float prix
-        +String recette
+        +Double moyenne
+        +Int somme
+        +Int nb_avis
+    }
+    class Plat {
+        <<Embedded>>
+        +ObjectId _id
+        +String nom
+        +String description
+        +Decimal128 prix
+        +String categorie
+        +Boolean disponible
+    }
+    class Avis {
+        <<Collection avis>>
+        +ObjectId _id
+        +ObjectId id_restaurant
+        +String id_client
+        +String id_commande
+        +Int note
+        +String commentaire
+        +Date date
     }
 
-    Restaurant *-- "1" Adresse : possède
-    Restaurant *-- "0..*" Menu : propose
+    Restaurant *-- "1" Adresse
+    Restaurant *-- "1" Note
+    Restaurant *-- "0..*" Plat : menu
+    Avis --> "1" Restaurant : id_restaurant
 ```
+
+| Requete | Index |
+|---|---|
+| R1 restaurants ouverts d'une ville, mieux notes d'abord | `{adresse.ville: 1, note.moyenne: -1}` |
+| R2 restaurants a moins de X km du client (`$geoNear`) | `2dsphere` sur `adresse.position` |
+| R3 recherche plein texte ("pizza", nom de plat...) | `text` sur `nom`, `types_cuisine`, `menu.nom` |
+| R4 rupture de stock d'un plat (`menu.$.disponible`) | `_id` |
+| R5 menu d'un restaurant, plats disponibles (`$filter`) | `_id` |
+| R6 le client note sa commande (avis + note du restaurant) | `{id_commande: 1}` unique : 1 avis par commande |
+| R7 derniers avis d'un restaurant | `{id_restaurant: 1, date: -1}` |
+
+Liens avec les autres bases :
+- `restaurants._id` -> Cassandra `commandes.id_restaurant` ; `menu._id` -> Cassandra `ligne_commande.id_plat`.
+- `adresse.position` (GeoJSON `[longitude, latitude]`, attention a l'ordre) -> Neo4j `trouver_livreur(lat, lon)`.
+- `avis.id_client`, `avis.id_commande` -> UUID Cassandra.
 
 #### Neo4j :
 Notebook : [`reseau_routier_tours.ipynb`](reseau_routier_tours.ipynb) (import du réseau routier de Tours depuis OpenStreetMap, itinéraires, recherche de livreurs).

@@ -1,2 +1,4 @@
 meals.json
 restaurants.json
+# cache des telechargements OpenStreetMap (osmnx)
+cache/

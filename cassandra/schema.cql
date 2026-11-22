@@ -15,7 +15,7 @@
 --       (detection de fraude)
 --
 -- Chargement :
---   docker compose exec -T cassandra cqlsh < cassandra/schema.cql
+--   docker compose exec cassandra cqlsh -f /scripts/schema.cql
 -- =====================================================================
 
 -- 1 seul noeud dans docker-compose -> facteur de replication 1.

@@ -70,10 +70,22 @@ les 4 bdd sont sur le meme reseau docker `dropmeal-net`.
 ## creer les tables cassandra
 
 ```
-docker compose exec -T cassandra cqlsh < cassandra/schema.cql
+docker compose exec cassandra cqlsh -f /scripts/schema.cql
 ```
 
 (optionnel) inserer une commande d'exemple et lancer les 5 requetes :
 ```
-docker compose exec -T cassandra cqlsh < cassandra/exemple.cql
+docker compose exec cassandra cqlsh -f /scripts/exemple.cql
+```
+
+## creer les collections mongodb
+
+(efface et recree les collections `restaurants` et `avis` de la base `livraison`)
+```
+docker compose exec mongo mongosh --quiet livraison --file /scripts/schema.js
+```
+
+(optionnel) inserer 3 restaurants d'exemple et lancer les requetes :
+```
+docker compose exec mongo mongosh --quiet livraison --file /scripts/exemple.js
 ```
