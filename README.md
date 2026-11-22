@@ -82,26 +82,85 @@ flowchart LR
 ```
 
 #### Cassandra :
+Modele oriente requetes : une table par facon de lire les donnees (les donnees sont dupliquees entre tables).
+Schema complet : [`cassandra/schema.cql`](cassandra/schema.cql), exemple de bout en bout : [`cassandra/exemple.cql`](cassandra/exemple.cql).
+
+| Requete | Table | Cle de partition | Cle de clustering |
+|---|---|---|---|
+| Q1 detail d'une commande | `commandes` | `id_commande` | - |
+| Q2 historique d'un client | `commandes_par_client` | `id_client` | `date_commande DESC, id_commande` |
+| Q3 suivi des statuts | `statuts_par_commande` | `id_commande` | `temps ASC` |
+| Q4 trajet GPS d'une livraison (litiges) | `positions_par_commande` | `id_commande` | `temps ASC` |
+| Q5 positions d'un livreur sur une journee (fraude) | `positions_par_livreur` | `(id_livreur, jour)` | `temps DESC` |
+
 ```mermaid
 classDiagram
-    class Commandes {
-        +UUID id PK
-        +UUID id_commande
-        +InfoUser id_user
-        +Timestamp temps
+    class commandes {
+        +UUID id_commande PK
+        +Timestamp date_commande
+        +UUID id_client
+        +String id_restaurant
+        +String nom_restaurant
+        +UUID id_livreur
+        +Adresse adresse_livraison
+        +LigneCommande[] plats
+        +Decimal prix_total
         +String statut
     }
-
-    class InfoUser {
-        <<UDT / Frozen>>
-        +Double longitude
-        +Double altitude
-        +String name
+    class commandes_par_client {
+        +UUID id_client PK
+        +Timestamp date_commande CK
+        +UUID id_commande CK
+        +String nom_restaurant
+        +Decimal prix_total
     }
-
-    Commandes *-- InfoUser : contient
+    class statuts_par_commande {
+        +UUID id_commande PK
+        +Timestamp temps CK
+        +String statut
+        +UUID id_livreur
+        +Position position
+    }
+    class positions_par_commande {
+        +UUID id_commande PK
+        +Timestamp temps CK
+        +UUID id_livreur
+        +Double latitude
+        +Double longitude
+    }
+    class positions_par_livreur {
+        +UUID id_livreur PK
+        +Date jour PK
+        +Timestamp temps CK
+        +UUID id_commande
+        +Double latitude
+        +Double longitude
+    }
+    class Adresse {
+        <<UDT>>
+        +String rue
+        +String code_postal
+        +String ville
+        +Position position
+    }
+    class LigneCommande {
+        <<UDT>>
+        +String id_plat
+        +String nom
+        +Decimal prix_unitaire
+        +Int quantite
+    }
+    class Position {
+        <<UDT>>
+        +Double latitude
+        +Double longitude
+    }
+    commandes *-- Adresse
+    commandes *-- LigneCommande
+    Adresse *-- Position
+    statuts_par_commande *-- Position
 ```
-
+PK = cle de partition, CK = cle de clustering. Statuts : `CREEE`, `ACCEPTEE`, `EN_PREPARATION`, `DEPART`, `ARRIVE`, `ANNULEE`.
 
 #### Redis -> promo (a voire)
 
