@@ -6,6 +6,8 @@ services:
       - "27017:27017"
     volumes:
       - mongo-volume-dropmeal:/data/db
+      # scripts du projet (schema.js, exemple.js), en lecture seule
+      - ./mongo:/scripts:ro
       # Copie copie data.json dans /home de conteneur
       # - ./data.json:/home/data.json
     networks:
@@ -28,6 +30,8 @@ services:
       - "9042:9042"
     volumes:
       - cassandra-volume-dropmeal:/var/lib/cassandra
+      # scripts du projet (schema.cql, exemple.cql), en lecture seule
+      - ./cassandra:/scripts:ro
     networks:
       - dropmeal-net
 

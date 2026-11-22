@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Exemple : une commande de bout en bout + les 5 requetes
---   docker compose exec -T cassandra cqlsh < cassandra/exemple.cql
+--   docker compose exec cassandra cqlsh -f /scripts/exemple.cql
 -- (charger schema.cql avant)
 -- =====================================================================
 USE livraison;
@@ -14,8 +14,8 @@ BEGIN BATCH
           aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa, '665f1c2e9b1e8a3d4c5b6a71', 'Chez Paul',
           {rue: '10 rue Nationale', code_postal: '37000', ville: 'Tours',
            position: {latitude: 47.3941, longitude: 0.6848}},
-          [{id_plat: 'p1', nom: 'Burger', prix_unitaire: 12.50, quantite: 2},
-           {id_plat: 'p2', nom: 'Frites', prix_unitaire: 3.00, quantite: 1}],
+          [{id_plat: '665f1c2e9b1e8a3d4c5b6b01', nom: 'Burger', prix_unitaire: 12.50, quantite: 2},
+           {id_plat: '665f1c2e9b1e8a3d4c5b6b02', nom: 'Frites maison', prix_unitaire: 3.00, quantite: 1}],
           28.00, 'CREEE');
   INSERT INTO commandes_par_client (id_client, date_commande, id_commande, nom_restaurant, prix_total)
   VALUES (aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa, '2026-11-22 12:00:00+0000',
