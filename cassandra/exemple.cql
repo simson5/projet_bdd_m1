@@ -67,6 +67,9 @@ SELECT * FROM commandes_par_client WHERE id_client = aaaaaaaa-aaaa-aaaa-aaaa-aaa
 SELECT temps, statut FROM statuts_par_commande WHERE id_commande = 11111111-1111-1111-1111-111111111111;
 -- Q4
 SELECT temps, latitude, longitude FROM positions_par_commande WHERE id_commande = 11111111-1111-1111-1111-111111111111;
+-- Q4b (suivi en direct : derniere position)
+SELECT temps, latitude, longitude FROM positions_par_commande
+WHERE id_commande = 11111111-1111-1111-1111-111111111111 ORDER BY temps DESC LIMIT 1;
 -- Q5
 SELECT temps, latitude, longitude FROM positions_par_livreur
 WHERE id_livreur = bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb AND jour = '2026-11-22';

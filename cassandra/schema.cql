@@ -10,6 +10,7 @@
 --   Q2  historique des commandes d'un client        -> commandes_par_client
 --   Q3  suivi des statuts d'une commande            -> statuts_par_commande
 --   Q4  trajet GPS d'une livraison (litiges)        -> positions_par_commande
+--   Q4b derniere position (suivi par le client)     -> positions_par_commande
 --   Q5  positions d'un livreur sur une journee      -> positions_par_livreur
 --       (detection de fraude)
 --
@@ -98,6 +99,9 @@ CREATE TABLE IF NOT EXISTS statuts_par_commande (
 -- ---------------------------------------------------------------------
 -- Q4 : trajet GPS complet d'une livraison (reglement des litiges)
 --   SELECT * FROM positions_par_commande WHERE id_commande = ?;
+-- Q4b : suivi en direct par le client (a relire toutes les 2-3 s)
+--   SELECT temps, latitude, longitude FROM positions_par_commande
+--   WHERE id_commande = ? ORDER BY temps DESC LIMIT 1;
 -- 1 point / seconde, ~30 min -> ~1 800 lignes par partition : OK.
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS positions_par_commande (

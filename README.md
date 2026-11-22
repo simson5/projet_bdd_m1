@@ -18,13 +18,13 @@ application de livraison, bute est de faire la manipulation des diferent base de
 ### Quand un client passe commande
 1. Il parcourt les restaurants et les menus dans ``MongoDB`` (avec un cache ``Redis`` pour les plus consultés).
 2. Il valide : la commande est enregistrée dans ``Cassandra``.
-3. ``Redis`` trouve les livreurs disponibles les plus proches.
+3. ``Neo4j`` trouve le livreur disponible le plus proche du restaurant (par la route).
 4. ``Neo4j`` calcule l'itinéraire livreur -> restaurant -> client.
 
 ### Pendant la livraison
-1. Le livreur envoie sa position toutes les secondes : elle remplace l'ancienne dans Redis.
-2. Chaque position et chaque changement de statut sont aussi archivés dans Cassandra.
-3. Le client voit le livreur avancer sur la carte (lecture dans Redis).
+1. Le livreur envoie sa position toutes les secondes : elle est archivée dans ``Cassandra``, avec chaque changement de statut.
+2. Toutes les 15 à 30 s (ou quand son statut change), sa position est aussi mise à jour dans ``Neo4j`` pour la recherche de livreurs.
+3. Le client voit le livreur avancer sur la carte (lecture de la dernière position dans ``Cassandra``).
 4. Livreur mets a jours status de livraison. Le client note le restaurant : son score est mis à jour dans MongoDB.
 
 ## Distribution et réplication
@@ -66,20 +66,30 @@ classDiagram
 ```
 
 #### Neo4j :
+Notebook : [`reseau_routier_tours.ipynb`](reseau_routier_tours.ipynb) (import du réseau routier de Tours depuis OpenStreetMap, itinéraires, recherche de livreurs).
+
 ```mermaid
 flowchart LR
+    L(["<b>Livreur</b>
+    id : String
+    statut : String
+    position : Point
+    maj : DateTime"])
     I1(["<b>Intersection A</b>
-    id : UUID
+    osmid : String
     latitude : Float
-    longitude : Float
-    osmid : String"])
+    longitude : Float"])
     I2(["<b>Intersection B</b>"])
 
+    L -- "<b>[PROCHE_DE]</b>" --> I1
     I1 -- "<b>[ROUTE]</b>
-    id : UUID
-    length : Float
-    name : String" --> I2
+    name : String
+    length : Float" --> I2
 ```
+- `Intersection.osmid` : identifiant OpenStreetMap, unique (contrainte).
+- `Livreur.id` : même identifiant que `id_livreur` dans Cassandra, unique (contrainte). `statut` : `disponible` ou `en_livraison`.
+- `Livreur.position` : index spatial (`POINT INDEX`). Un livreur sans mise à jour (`maj`) depuis 2 min est considéré comme déconnecté.
+- Recherche du livreur : filtre à vol d'oiseau (index spatial) puis Dijkstra par la route vers le restaurant.
 
 #### Cassandra :
 Modele oriente requetes : une table par facon de lire les donnees (les donnees sont dupliquees entre tables).
@@ -91,6 +101,7 @@ Schema complet : [`cassandra/schema.cql`](cassandra/schema.cql), exemple de bout
 | Q2 historique d'un client | `commandes_par_client` | `id_client` | `date_commande DESC, id_commande` |
 | Q3 suivi des statuts | `statuts_par_commande` | `id_commande` | `temps ASC` |
 | Q4 trajet GPS d'une livraison (litiges) | `positions_par_commande` | `id_commande` | `temps ASC` |
+| Q4 bis derniere position du livreur (suivi par le client) | `positions_par_commande` + `ORDER BY temps DESC LIMIT 1` | `id_commande` | `temps ASC` |
 | Q5 positions d'un livreur sur une journee (fraude) | `positions_par_livreur` | `(id_livreur, jour)` | `temps DESC` |
 
 ```mermaid
