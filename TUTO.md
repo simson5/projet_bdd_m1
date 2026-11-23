@@ -89,3 +89,25 @@ docker compose exec mongo mongosh --quiet livraison --file /scripts/schema.js
 ```
 docker compose exec mongo mongosh --quiet livraison --file /scripts/exemple.js
 ```
+
+## lancer l'API (FastAPI)
+
+prerequis : les bdd sont demarrees et les schemas cassandra et mongo sont charges (voir plus haut).
+
+une seule fois, creer un environnement python et installer les dependances :
+```
+cd api
+python -m venv .venv
+.venv\Scripts\activate        (windows)
+source .venv/bin/activate     (mac / linux)
+pip install -r requirements.txt
+```
+
+lancer (depuis le dossier `api`, venv active) :
+```
+uvicorn app.main:app --reload
+```
+
+- documentation interactive (Swagger) : http://localhost:8000/docs
+- verifier que l'API joint les 3 bdd : http://localhost:8000/sante
+- les routes pas encore codees repondent `501 Route pas encore implementee`
