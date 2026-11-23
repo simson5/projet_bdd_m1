@@ -96,18 +96,19 @@ classDiagram
 | R1 restaurants ouverts d'une ville, mieux notes d'abord | `{adresse.ville: 1, note.moyenne: -1}` |
 | R2 restaurants a moins de X km du client (`$geoNear`) | `2dsphere` sur `adresse.position` |
 | R3 recherche plein texte ("pizza", nom de plat...) | `text` sur `nom`, `types_cuisine`, `menu.nom` |
-| R4 rupture de stock d'un plat (`menu.$.disponible`) | `_id` |
+| R4 rupture de stock d'un plat (`menu.$.disponible`) | `_id` | #
 | R5 menu d'un restaurant, plats disponibles (`$filter`) | `_id` |
-| R6 le client note sa commande (avis + note du restaurant) | `{id_commande: 1}` unique : 1 avis par commande |
-| R7 derniers avis d'un restaurant | `{id_restaurant: 1, date: -1}` |
+| R6 le client note sa commande (avis + note du restaurant) | `{id_commande: 1}` unique : 1 avis par commande | #
+| R7 derniers avis d'un restaurant | `{id_restaurant: 1, date: -1}` | #
 
 Liens avec les autres bases :
 - `restaurants._id` -> Cassandra `commandes.id_restaurant` ; `menu._id` -> Cassandra `ligne_commande.id_plat`.
-- `adresse.position` (GeoJSON `[longitude, latitude]`, attention a l'ordre) -> Neo4j `trouver_livreur(lat, lon)`.
-- `avis.id_client`, `avis.id_commande` -> UUID Cassandra.
+- `adresse.position` (GeoJSON `[longitude, latitude]`, attention a l'ordre) -> Neo4j `trouver_livreur(lat, lon)`. #
+- `avis.id_client`, `avis.id_commande` -> UUID Cassandra. ?
+- `restaurants._id` ->  Neo4j `restaurants._id` (ou un truc commca)
 
 #### Neo4j :
-Notebook : [`reseau_routier_tours.ipynb`](reseau_routier_tours.ipynb) (import du réseau routier de Tours depuis OpenStreetMap, itinéraires, recherche de livreurs).
+Notebook : [`reseau_routier_tours.ipynb`](reseau_routier_tours.ipynb) (import du réseau routier de Tours depuis OpenStreetMap, itinéraires, #recherche de livreurs#). # pas de livreur
 
 ```mermaid
 flowchart LR
@@ -128,9 +129,9 @@ flowchart LR
     length : Float" --> I2
 ```
 - `Intersection.osmid` : identifiant OpenStreetMap, unique (contrainte).
-- `Livreur.id` : même identifiant que `id_livreur` dans Cassandra, unique (contrainte). `statut` : `disponible` ou `en_livraison`.
-- `Livreur.position` : index spatial (`POINT INDEX`). Un livreur sans mise à jour (`maj`) depuis 2 min est considéré comme déconnecté.
-- Recherche du livreur : filtre à vol d'oiseau (index spatial) puis Dijkstra par la route vers le restaurant.
+- `Livreur.id` : même identifiant que `id_livreur` dans Cassandra, unique (contrainte). `statut` : `disponible` ou `en_livraison`. #
+- `Livreur.position` : index spatial (`POINT INDEX`). Un livreur sans mise à jour (`maj`) depuis 2 min est considéré comme déconnecté. #
+- Recherche du livreur : filtre à vol d'oiseau (index spatial) puis Dijkstra par la route vers le restaurant. #
 
 #### Cassandra :
 Modele oriente requetes : une table par facon de lire les donnees (les donnees sont dupliquees entre tables).
