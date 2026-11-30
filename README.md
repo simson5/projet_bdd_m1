@@ -19,7 +19,7 @@ application de livraison, bute est de faire la manipulation des diferent base de
 1. Il parcourt les restaurants et les menus dans ``MongoDB`` (avec un cache ``Redis`` pour les plus consultés).
 2. Il valide : la commande est enregistrée dans ``Cassandra``.
 3. ``Neo4j`` trouve le livreur disponible le plus proche du restaurant (par la route).
-4. ``Neo4j`` calcule l'itinéraire livreur -> restaurant -> client.
+4. ``Neo4j`` calcule l'itinéraire  restaurant/livreur -> client.
 
 ### Pendant la livraison
 1. Le livreur envoie sa position toutes les secondes : elle est archivée dans ``Cassandra``, avec chaque changement de statut.
