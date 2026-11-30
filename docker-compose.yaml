@@ -1,4 +1,5 @@
 services:
+  # services qui tournent
   mongo:
     image: mongo:8.3.9 # pas de version alpine
     container_name: livraison-mongo-db
@@ -7,11 +8,16 @@ services:
     volumes:
       - mongo-volume-dropmeal:/data/db
       # scripts du projet (schema.js, exemple.js), en lecture seule
-      - ./mongo:/scripts:ro
+      # - ./mongo:/scripts:ro
       # Copie copie data.json dans /home de conteneur
       # - ./data.json:/home/data.json
     networks:
       - dropmeal-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
   redis:
     image: redis:8.10.3-alpine # a voir si on prend version OG
@@ -34,6 +40,11 @@ services:
       - ./cassandra:/scripts:ro
     networks:
       - dropmeal-net
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces'"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
 
   neo4j:
     image: neo4j:5.26-community
@@ -49,6 +60,40 @@ services:
       - NEO4J_AUTH=neo4j/password
       - NEO4J_PLUGINS=["graph-data-science"]
       - NEO4J_dbms_security_procedures_unrestricted=gds.*
+    healthcheck:
+      test: ["CMD", "wget", "-O", "/dev/null", "-q", "http://localhost:7474"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+
+  # services qui s'executent une seule fois
+  importer-data-opensteam:
+    build: ./script_demarage
+    container_name: livraison-importer-data-opensteam
+    networks:
+      - dropmeal-net
+    env_file:
+      - script_demarage/.env
+    depends_on:
+      neo4j:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    restart: "no"
+
+  cassandra-init:
+    image: cassandra:5.0.9
+    container_name: livraison-cassandra-init
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    volumes:
+      - ./cassandra:/scripts:ro
+    networks:
+      - dropmeal-net
+    command: cqlsh cassandra -f /scripts/schema.cql
+    restart: "no"
 
 volumes:
   mongo-volume-dropmeal:
