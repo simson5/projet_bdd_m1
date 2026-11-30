@@ -2,3 +2,7 @@ meals.json
 restaurants.json
 # cache des telechargements OpenStreetMap (osmnx)
 cache/
+
+__pycache__/
+**/__pycache__/
+
