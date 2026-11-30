@@ -105,7 +105,7 @@ Liens avec les autres bases :
 - `restaurants._id` -> Cassandra `commandes.id_restaurant` ; `menu._id` -> Cassandra `ligne_commande.id_plat`.
 - `adresse.position` (GeoJSON `[longitude, latitude]`, attention a l'ordre) -> Neo4j `trouver_livreur(lat, lon)`. #
 - `avis.id_client`, `avis.id_commande` -> UUID Cassandra. ?
-- `restaurants._id` ->  Neo4j `restaurants._id` (ou un truc commca)
+- `restaurants._id` -> Neo4j `Restaurant.mongo_id` (copie par [`neo4j/restaurants.py`](neo4j/restaurants.py)).
 
 #### Neo4j :
 Notebook : [`reseau_routier_tours.ipynb`](reseau_routier_tours.ipynb) (import du réseau routier de Tours depuis OpenStreetMap, itinéraires, #recherche de livreurs#). # pas de livreur
@@ -122,8 +122,13 @@ flowchart LR
     latitude : Float
     longitude : Float"])
     I2(["<b>Intersection B</b>"])
+    R(["<b>Restaurant</b>
+    mongo_id : String
+    nom : String
+    position : Point"])
 
     L -- "<b>[PROCHE_DE]</b>" --> I1
+    R -- "<b>[PROCHE_DE]</b>" --> I2
     I1 -- "<b>[ROUTE]</b>
     name : String
     length : Float" --> I2
@@ -132,6 +137,7 @@ flowchart LR
 - `Livreur.id` : même identifiant que `id_livreur` dans Cassandra, unique (contrainte). `statut` : `disponible` ou `en_livraison`. #
 - `Livreur.position` : index spatial (`POINT INDEX`). Un livreur sans mise à jour (`maj`) depuis 2 min est considéré comme déconnecté. #
 - Recherche du livreur : filtre à vol d'oiseau (index spatial) puis Dijkstra par la route vers le restaurant. #
+- `Restaurant.mongo_id` : `_id` du restaurant dans MongoDB, unique (contrainte). MongoDB reste la source de vérité : Neo4j ne garde que la position et l'intersection la plus proche (`PROCHE_DE`), calculée une fois par [`neo4j/restaurants.py`](neo4j/restaurants.py). La recherche de livreur part directement de cette intersection.
 
 #### Cassandra :
 Modele oriente requetes : une table par facon de lire les donnees (les donnees sont dupliquees entre tables).

@@ -9,7 +9,7 @@ from decimal import Decimal
 from enum import Enum
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # ---------------------------------------------------------------------
@@ -72,9 +72,13 @@ class Restaurant(BaseModel):
 class Ouverture(BaseModel):
     ouvert: bool
 
+    model_config = ConfigDict(json_schema_extra={"examples": [{"ouvert": False}]})
+
 
 class Disponibilite(BaseModel):
     disponible: bool
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"disponible": False}]})
 
 
 class AvisCreation(BaseModel):
@@ -82,6 +86,19 @@ class AvisCreation(BaseModel):
     id_commande: UUID
     note: int = Field(ge=1, le=5)
     commentaire: str | None = Field(default=None, max_length=1000)
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "id_client": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                    "id_commande": "11111111-1111-1111-1111-111111111111",
+                    "note": 4,
+                    "commentaire": "Tres bon burger",
+                }
+            ]
+        }
+    )
 
 
 class Avis(BaseModel):
@@ -103,7 +120,7 @@ class Statut(str, Enum):
 
 
 class LigneCommandeCreation(BaseModel):
-    id_plat: str
+    id_plat: str = Field(pattern=r"^[0-9a-f]{24}$")  # menu._id MongoDB
     quantite: int = Field(ge=1)
 
 
@@ -112,9 +129,30 @@ class CommandeCreation(BaseModel):
     sont relus dans MongoDB (on ne fait pas confiance au prix du client)."""
 
     id_client: UUID
-    id_restaurant: str
+    id_restaurant: str = Field(pattern=r"^[0-9a-f]{24}$")  # _id MongoDB
     adresse_livraison: Adresse
     plats: list[LigneCommandeCreation] = Field(min_length=1)
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "id_client": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                    "id_restaurant": "665f1c2e9b1e8a3d4c5b6a71",
+                    "adresse_livraison": {
+                        "rue": "10 rue Nationale",
+                        "code_postal": "37000",
+                        "ville": "Tours",
+                        "position": {"latitude": 47.3941, "longitude": 0.6848},
+                    },
+                    "plats": [
+                        {"id_plat": "665f1c2e9b1e8a3d4c5b6b01", "quantite": 2},
+                        {"id_plat": "665f1c2e9b1e8a3d4c5b6b02", "quantite": 1},
+                    ],
+                }
+            ]
+        }
+    )
 
 
 class LigneCommande(BaseModel):
@@ -148,6 +186,12 @@ class ChangementStatut(BaseModel):
     statut: Statut
     position: Position | None = None  # ou etait le livreur
 
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"statut": "DEPART", "position": {"latitude": 47.3955, "longitude": 0.6829}}]
+        }
+    )
+
 
 class EvenementStatut(BaseModel):
     temps: datetime
@@ -176,6 +220,12 @@ class EtatLivreur(BaseModel):
     position: Position
     statut: StatutLivreur = StatutLivreur.disponible
 
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"position": {"latitude": 47.3905, "longitude": 0.6870}, "statut": "disponible"}]
+        }
+    )
+
 
 class PositionGPS(BaseModel):
     """Envoye chaque seconde -> Cassandra (historique et suivi en direct)."""
@@ -183,6 +233,17 @@ class PositionGPS(BaseModel):
     position: Position
     id_commande: UUID | None = None  # None si le livreur n'est pas en course
     temps: datetime | None = None  # None : heure du serveur
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "position": {"latitude": 47.3930, "longitude": 0.6850},
+                    "id_commande": "11111111-1111-1111-1111-111111111111",
+                }
+            ]
+        }
+    )
 
 
 class LivreurCandidat(BaseModel):
