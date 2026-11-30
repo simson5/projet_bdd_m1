@@ -89,3 +89,45 @@ docker compose exec mongo mongosh --quiet livraison --file /scripts/schema.js
 ```
 docker compose exec mongo mongosh --quiet livraison --file /scripts/exemple.js
 ```
+
+## relier les restaurants a neo4j
+
+prerequis : reseau routier importe dans neo4j (notebook `reseau_routier_tours.ipynb`)
+et restaurants charges dans mongo (`schema.js` + `exemple.js`).
+
+cree un noeud `Restaurant` par restaurant mongo, rattache a l'intersection la plus proche
+(a relancer apres chaque changement des restaurants ; on peut le relancer sans risque) :
+```
+python neo4j/restaurants.py
+```
+(avec le venv de l'API active, voir ci-dessous)
+
+## lancer l'API (FastAPI)
+
+/!\ si un MongoDB est installe directement sur ta machine (service Windows `MongoDB`),
+il ecoute aussi sur le port 27017 et passe AVANT le conteneur : `localhost:27017` tombe
+sur ton Mongo local, pas sur celui de docker (bases vides alors que tout semble marcher).
+verifier : http://localhost:8000/sante doit donner la version du conteneur (`mongo : ok (8.3.9)`).
+ou dans PowerShell : `Get-Process -Id (Get-NetTCPConnection -LocalPort 27017 -State Listen).OwningProcess`
+ne doit pas montrer `mongod` (seulement `com.docker.backend` / `wslrelay`).
+solution : arreter le service (`net stop MongoDB` dans un terminal administrateur).
+
+prerequis : les bdd sont demarrees et les schemas cassandra et mongo sont charges (voir plus haut).
+
+une seule fois, creer un environnement python et installer les dependances :
+```
+cd api
+python -m venv .venv
+.venv\Scripts\activate        (windows)
+source .venv/bin/activate     (mac / linux)
+pip install -r requirements.txt
+```
+
+lancer (depuis le dossier `api`, venv active) :
+```
+uvicorn app.main:app --reload
+```
+
+- documentation interactive (Swagger) : http://localhost:8000/docs
+- verifier que l'API joint les 3 bdd : http://localhost:8000/sante
+- les routes pas encore codees repondent `501 Route pas encore implementee`

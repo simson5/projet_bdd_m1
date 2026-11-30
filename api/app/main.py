@@ -1,0 +1,80 @@
+"""Point d'entree de l'API.
+
+Lancement (depuis le dossier api/) :
+    uvicorn app.main:app --reload
+Documentation interactive (Swagger) : http://localhost:8000/docs
+"""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from . import db
+from .routers import commandes, livreurs, restaurants
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    db.connecter()  # au demarrage
+    yield
+    db.fermer()  # a l'arret
+
+
+DESCRIPTION = """
+API de livraison de repas a Tours, projet M1 ISA (Data Storage and management).
+
+| Base | Role |
+|---|---|
+| **MongoDB** | catalogue : restaurants, menus, avis |
+| **Neo4j** | reseau routier de Tours, livreurs, restaurants : recherche du livreur le plus proche |
+| **Cassandra** | commandes, statuts, positions GPS (ecritures massives, historique) |
+
+Pas de compte client : un client est un simple UUID.
+
+**Tester** : chargez les donnees d'exemple (voir `TUTO.md`), puis *Try it out* sur une route.
+Les listes deroulantes d'exemples reprennent les id de `mongo/exemple.js` et `cassandra/exemple.cql`.
+Une route pas encore codee repond `501`.
+"""
+
+TAGS = [
+    {"name": "Restaurants (MongoDB)", "description": "Catalogue, menus et avis. Requetes R1 a R7 de `mongo/exemple.js`."},
+    {"name": "Commandes (Cassandra)", "description": "Commandes, statuts et suivi GPS. Requetes Q1 a Q4b de `cassandra/schema.cql`."},
+    {"name": "Livreurs (Neo4j + Cassandra)", "description": "Recherche du livreur (Neo4j, section 7 du notebook) et historique GPS (Q5)."},
+    {"name": "Sante", "description": "Etat des connexions aux bases."},
+]
+
+app = FastAPI(
+    title="DropMeal - API livraison de repas",
+    description=DESCRIPTION,
+    version="0.1.0",
+    openapi_tags=TAGS,
+    lifespan=lifespan,
+    # Swagger : "Try it out" deja actif, schemas replies en bas de page
+    swagger_ui_parameters={"tryItOutEnabled": True, "defaultModelsExpandDepth": 0},
+)
+
+app.include_router(restaurants.router)
+app.include_router(commandes.router)
+app.include_router(livreurs.router)
+
+
+@app.get("/sante", tags=["Sante"], summary="Connexion aux 3 bases")
+def sante():
+    """Verifie que l'API joint bien les 3 bases."""
+    etat = {}
+    try:
+        # la version permet de voir si on parle bien au conteneur (voir TUTO)
+        etat["mongo"] = f"ok ({db.bases.mongo_client.server_info()['version']})"
+    except Exception as exc:
+        etat["mongo"] = f"erreur : {exc}"
+    try:
+        version = db.bases.cassandra.execute("SELECT release_version FROM system.local").one()
+        etat["cassandra"] = f"ok ({version.release_version})"
+    except Exception as exc:
+        etat["cassandra"] = f"erreur : {exc}"
+    try:
+        db.bases.neo4j.verify_connectivity()
+        etat["neo4j"] = "ok"
+    except Exception as exc:
+        etat["neo4j"] = f"erreur : {exc}"
+    return etat
