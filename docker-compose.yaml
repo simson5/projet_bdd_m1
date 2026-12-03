@@ -78,8 +78,10 @@ services:
       - .env
       - api/.env.api
     depends_on:
-      - importer-data-opensteam
-      - cassandra-init
+      importer-data-opensteam:
+        condition: service_completed_successfully
+      cassandra-init:
+        condition: service_completed_successfully
 
   # services qui s'executent une seule fois
   importer-data-opensteam:
