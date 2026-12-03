@@ -1,0 +1,23 @@
+.search {
+    background-color: blue;
+    padding: 10px;
+}
+
+.start-page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background-color: red;
+}
+
+.ligne-verticale {
+  border-left: 2px solid #333;
+  height: 120px;
+  margin: 10px;
+}
+
+.adresse-ignorer {
+    background-color: green;
+    padding: 10px;
+}

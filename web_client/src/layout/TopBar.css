@@ -1,0 +1,48 @@
+.top-bar {
+    display: flex;
+    align-items: center;
+    padding: 1rem;
+    background-color: #f8f9fa;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    gap: 16px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.search-container {
+  flex: 1;             /* Prend tout l'espace disponible restant */
+  min-width: 0;        /* Évite que la barre ne dépasse sur petits écrans */
+}
+
+/* 1. Le conteneur interne et le form doivent prendre 100% de la largeur */
+.search-many-restaurant-food,
+.search-many-restaurant-food form {
+    display: flex;
+    width: 100%;
+    gap: 8px; /* Espace entre le champ texte et le bouton */
+}
+
+/* 2. L'input prend tout l'espace restant dans le form */
+.search-many-restaurant-food input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+/* 3. Le bouton garde sa taille naturelle sans s'écraser */
+.search-many-restaurant-food button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    white-space: nowrap; /* Empêche le texte "rechercher" de passer sur 2 lignes */
+    cursor: pointer;
+}
+
+.location-content {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
