@@ -270,3 +270,58 @@ flowchart TD
 - creation de BDD ``Neo4j``
 - API (par bdd ou 1 pour tout les bdd)
 - Application
+
+
+# script de recup des donnes ( a deplacer a meileur endrois cette chapitre)
+liens de wiki : 
+```
+https://wiki.openstreetmap.org/wiki/Overpass_API
+```
+
+on a utiliser plusieurs liens car des fois certains sont satouré
+les liens de api utiliser :
+1. og (256 restau)
+```
+https://overpass-api.de/api
+```
+2. dispo que en europe avec 4 appelle paralel limite par IP (maj de bdd tt les 03:15 UTC), queries up to 16 GB RAM. (259 restau)
+```
+https://ovp.dresel.systems/api
+```
+3. ... (256 restau)
+```
+https://maps.vk.com/osm/tools/overpass/api
+```
+4. a lepoque connu comme ``overpass.kumi.systems`` (x restau)
+```
+https://overpass.private.coffee/api
+```
+
+/!\ a utiliser avec /interpreter a la fin de lien si on veut outiliser sans lib osmnx
+lib osmnx ajout tt seul /interpreter
+
+## il faut penser a metre headers sinon api peut penser qu'on est un bot et bloquer acces
+```
+headers = {"User-Agent": "dropmeal/1.0"} 
+```
+ou
+```
+ox.settings.http_user_agent = "dropmeal/1.0"
+```
+
+lib gerer tout seul les querry il faut just passer en parametre ce qu'on cherche
+sinon les querry ressemble a ca 
+```
+query = f"""
+[out:json][timeout:15];
+area["name"="Tours"]["admin_level"="8"]->.zone;
+nwr["amenity"="restaurant"](area.zone);
+out count;
+"""
+```
+puis 
+```
+res = requests.post(
+            url, data={"data": query}, headers=headers, timeout=35
+        )
+```

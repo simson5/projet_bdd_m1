@@ -28,7 +28,7 @@ OVERPASS_URLS = [
     u.strip()
     for u in os.environ.get(
         "OVERPASS_URLS",
-        "https://overpass-api.de/api,https://overpass.kumi.systems/api,https://overpass.private.coffee/api",
+        "https://overpass-api.de/api,https://ovp.dresel.systems/api,https://maps.vk.com/osm/tools/overpass/api,https://overpass.private.coffee/api",
     ).split(",")
     if u.strip()
 ]
@@ -131,11 +131,9 @@ def main():
 
         if (mongo_is_setup and neo4j_is_setup
                 and neo4j_manager.nb_restaurants() == mongo_manager.nb_restaurants()):
-            print("bd deja prete"+str(neo4j_manager.nb_restaurants()))
             return
 
         if not neo4j_is_setup:
-            print("DEBUG neo4j pas init")
             # G = ox.graph_from_place(PLACE, network_type="drive")
             G = avec_miroirs(ox.graph_from_place, PLACE, network_type="drive")
             node_rows, edge_rows = reseau_depuis_graphe(G)
@@ -143,7 +141,6 @@ def main():
 
         if not mongo_is_setup:
             index = neo4j_manager.charger_intersections()
-            print(f"DEBUG les tags OSM TAGS : {OSM_TAGS} et son type : {type(OSM_TAGS)}")
             # gdf = ox.features_from_place(PLACE, tags=OSM_TAGS)
             gdf = avec_miroirs(ox.features_from_place, PLACE, tags=OSM_TAGS)
             docs = [construire_document(r, index) for r in restaurants_depuis_gdf(gdf)]
