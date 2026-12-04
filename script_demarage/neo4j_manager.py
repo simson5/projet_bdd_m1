@@ -92,10 +92,10 @@ class Neo4jManager:
         """Crée un nœud Restaurant par document Mongo, relié à son intersection la plus proche."""
         rows = []
         for d in docs:
-            lon, lat = d["location"]["coordinates"]
+            lon, lat = d["adresse"]["position"]["coordinates"]
             rows.append({
                 "mongo_id": str(d["_id"]),  # lien Neo4j -> Mongo
-                "name": d["name"],
+                "name": d["nom"],
                 "lat": lat,
                 "lon": lon,
                 "osmid": d["intersection_osmid"],  # lien Mongo -> Neo4j

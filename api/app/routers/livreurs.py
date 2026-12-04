@@ -1,57 +1,56 @@
-"""Livreurs : Neo4j pour la recherche (section 7 du notebook),
+"""Livreurs : Neo4j pour leur restaurant et leur statut,
 Cassandra pour l'historique GPS (Q5 de cassandra/schema.cql)."""
 
-from datetime import date
+from datetime import date, datetime, timezone
 
+from cassandra.query import UNSET_VALUE
 from fastapi import APIRouter, Query
 
+from .. import neo4j_livreurs
+from ..cql import en_dict, preparer
 from ..db import CassandraDep, Neo4jDep
-from ..parametres import OBJECT_ID, IdLivreur, erreur
-from ..schemas import EtatLivreur, JourneeLivreur, LivreurCandidat, PositionGPS
-from . import a_implementer
+from ..parametres import IdLivreur
+from ..schemas import EtatLivreur, JourneeLivreur, PositionGPS
 
 router = APIRouter(prefix="/livreurs", tags=["Livreurs (Neo4j + Cassandra)"])
 
-
-@router.get(
-    "/proches",
-    response_model=list[LivreurCandidat],
-    summary="Livreurs disponibles les plus proches d'un restaurant",
-    responses=erreur(404, "Restaurant absent de Neo4j (lancer neo4j/restaurants.py)"),
+# Requêtes CQL (colonnes : voir cassandra/schema.cql)
+INS_POS_LIVREUR = (
+    "INSERT INTO positions_par_livreur (id_livreur, jour, temps, id_commande, latitude, longitude) "
+    "VALUES (?, ?, ?, ?, ?, ?)"
 )
-def livreurs_proches(
-    neo4j: Neo4jDep,
-    id_restaurant: str = Query(
-        pattern=OBJECT_ID,
-        description="`_id` MongoDB = `Restaurant.mongo_id` dans Neo4j",
-        openapi_examples={"exemple": {"value": "665f1c2e9b1e8a3d4c5b6a71"}},
-    ),
-    rayon: int = Query(2000, gt=0, le=10000, description="en metres, a vol d'oiseau"),
-    nb: int = Query(5, ge=1, le=20, description="nombre de candidats a comparer"),
-):
-    """`trouver_livreur` du notebook, a partir du noeud `(:Restaurant {mongo_id})` :
-
-    1. filtre a vol d'oiseau : livreurs `disponible`, vus il y a moins de 2 min,
-       a moins de `rayon` m de `Restaurant.position` (index spatial) ;
-    2. Dijkstra (GDS) de l'intersection `PROCHE_DE` de chaque livreur jusqu'a
-       l'intersection `PROCHE_DE` du restaurant.
-
-    Resultat trie par distance par la route. Liste vide : aucun livreur."""
-    raise a_implementer()
+INS_POS_COMMANDE = (
+    "INSERT INTO positions_par_commande (id_commande, temps, id_livreur, latitude, longitude) "
+    "VALUES (?, ?, ?, ?, ?)"
+)
+Q5 = "SELECT temps, latitude, longitude FROM positions_par_livreur WHERE id_livreur = ? AND jour = ?"
 
 
-@router.put("/{id_livreur}", status_code=204, summary="Etat du livreur (Neo4j, toutes les 15-30 s)")
+@router.put("/{id_livreur}", status_code=204, summary="Rattacher un livreur a son restaurant / changer son statut (Neo4j)")
 def maj_livreur(neo4j: Neo4jDep, id_livreur: IdLivreur, etat: EtatLivreur):
-    """`maj_livreur` du notebook : `MERGE (:Livreur {id})`, position, statut, `maj = datetime()`
-    et rattachement `PROCHE_DE` a l'intersection la plus proche."""
-    raise a_implementer()
+    """`MERGE (:Livreur {id})` avec son `id_restaurant` et son statut."""
+    neo4j_livreurs.maj_livreur(neo4j, str(id_livreur), etat.id_restaurant, etat.statut.value)
 
 
 @router.post("/{id_livreur}/positions", status_code=204, summary="Point GPS (Cassandra, chaque seconde)")
 def envoyer_position(cassandra: CassandraDep, id_livreur: IdLivreur, point: PositionGPS):
     """Ecrit dans `positions_par_livreur` (toujours) et dans
     `positions_par_commande` (seulement si `id_commande` est renseigne)."""
-    raise a_implementer()
+    temps = point.temps or datetime.now(timezone.utc)
+    if temps.tzinfo is None:  # une date sans fuseau est considérée UTC
+        temps = temps.replace(tzinfo=timezone.utc)
+    lat, lon = point.position.latitude, point.position.longitude
+
+    # 2 écritures asynchrones (partitions différentes : pas de BATCH), puis on attend les 2
+    futurs = [cassandra.execute_async(
+        preparer(cassandra, INS_POS_LIVREUR),
+        (id_livreur, temps.astimezone(timezone.utc).date(), temps, point.id_commande or UNSET_VALUE, lat, lon),
+    )]
+    if point.id_commande:
+        futurs.append(cassandra.execute_async(
+            preparer(cassandra, INS_POS_COMMANDE), (point.id_commande, temps, id_livreur, lat, lon)))
+    for f in futurs:
+        f.result()
 
 
 @router.get(
@@ -66,4 +65,5 @@ def journee_livreur(
 ):
     """Table `positions_par_livreur`, partition `(id_livreur, jour)` (detection de fraude).
     `points` vide si le livreur n'a pas travaille ce jour-la."""
-    raise a_implementer()
+    lignes = cassandra.execute(preparer(cassandra, Q5), (id_livreur, jour))
+    return {"id_livreur": id_livreur, "jour": jour, "points": [en_dict(l) for l in lignes]}

@@ -7,6 +7,7 @@ Dans une route, recuperer la base avec les dependances FastAPI :
     def ma_route(mongo: MongoDep, cassandra: CassandraDep, neo4j: Neo4jDep): ...
 """
 
+import time
 from typing import Annotated
 
 from cassandra.cluster import Cluster, Session
@@ -29,12 +30,24 @@ class Bases:
 bases = Bases()
 
 
+def _connecter_cassandra(tentatives: int = 30, pause: int = 5):
+    """Cassandra met 1 a 2 minutes a demarrer (et cassandra-init a creer le keyspace) : on reessaie."""
+    for essai in range(tentatives):
+        cluster = Cluster([config.CASSANDRA_HOST], port=config.CASSANDRA_PORT)
+        try:
+            return cluster, cluster.connect(config.CASSANDRA_KEYSPACE)
+        except Exception:
+            cluster.shutdown()
+            if essai == tentatives - 1:
+                raise
+            time.sleep(pause)
+
+
 def connecter() -> None:
     bases.mongo_client = MongoClient(config.MONGO_URI, serverSelectionTimeoutMS=3000)
     bases.mongo = bases.mongo_client[config.MONGO_DB]
 
-    bases.cassandra_cluster = Cluster([config.CASSANDRA_HOST], port=config.CASSANDRA_PORT)
-    bases.cassandra = bases.cassandra_cluster.connect(config.CASSANDRA_KEYSPACE)
+    bases.cassandra_cluster, bases.cassandra = _connecter_cassandra()
 
     bases.neo4j = GraphDatabase.driver(
         config.NEO4J_URI, auth=(config.NEO4J_USER, config.NEO4J_PASSWORD)

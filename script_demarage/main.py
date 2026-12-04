@@ -1,5 +1,9 @@
 import os
+import re
 import json
+import random
+from bson import ObjectId
+from bson.decimal128 import Decimal128
 import osmnx as ox
 from mongo_manager import MongoManager
 from neo4j_manager import Neo4jManager
@@ -28,7 +32,7 @@ OVERPASS_URLS = [
     u.strip()
     for u in os.environ.get(
         "OVERPASS_URLS",
-        "https://overpass-api.de/api,https://ovp.dresel.systems/api,https://maps.vk.com/osm/tools/overpass/api,https://overpass.private.coffee/api",
+        "https://overpass-api.de/api,https://overpass.kumi.systems/api,https://overpass.private.coffee/api",
     ).split(",")
     if u.strip()
 ]
@@ -88,20 +92,44 @@ def restaurants_depuis_gdf(gdf):
     print(f"{len(resultats)} restaurants nommés trouvés sur OpenStreetMap.")
     return resultats
 
+CARTE = {
+    "entree":  [("Salade verte", 5.50), ("Soupe du jour", 6.00)],
+    "plat":    [("Plat du jour", 13.50), ("Burger maison", 12.50), ("Pizza reine", 11.00), ("Pâtes carbonara", 10.50)],
+    "dessert": [("Tiramisu", 5.50), ("Mousse au chocolat", 4.50)],
+    "boisson": [("Eau minérale", 2.00), ("Soda", 3.00)],
+}
+
+
+def menu_fictif(osm_id):
+    """Menu fictif de 5 plats, identique à chaque import (graine = osm_id)."""
+    rnd = random.Random(osm_id)
+    menu = []
+    for categorie, nb in (("entree", 1), ("plat", 2), ("dessert", 1), ("boisson", 1)):
+        for nom, prix in rnd.sample(CARTE[categorie], nb):
+            menu.append({"_id": ObjectId(), "nom": nom, "prix": Decimal128(f"{prix:.2f}"),
+                         "categorie": categorie, "disponible": True})
+    return menu
+
+
 def construire_document(resto, index):
-    """Ajoute le point GeoJSON et l'intersection la plus proche."""
+    """Document au format de mongo/schema.js + intersection la plus proche."""
     osmid, distance = index.plus_proche(resto["lat"], resto["lon"])
+    adresse = dict(resto["adresse"])
+    if not re.fullmatch(r"[0-9]{5}", adresse["code_postal"]):
+        adresse["code_postal"] = "37000"  # OSM n'a pas toujours le code postal
+    adresse["position"] = {"type": "Point", "coordinates": [resto["lon"], resto["lat"]]}  # GeoJSON : [lon, lat]
     doc = {
         "osm_id": resto["osm_id"],
-        "name": resto["name"],
-        "gradeG": resto["gradeG"],
-        "adresse": resto["adresse"],
-        "menu": resto["menu"],
-        "location": {"type": "Point", "coordinates": [resto["lon"], resto["lat"]]},  # GeoJSON : [lon, lat]
+        "nom": resto["name"],
+        "types_cuisine": [c.strip() for c in resto["cuisine"].split(";")] if resto.get("cuisine") else [],
+        "adresse": adresse,
+        "ouvert": True,
+        "note": {"moyenne": 0, "somme": 0, "nb_avis": 0},
+        "menu": menu_fictif(resto["osm_id"]),
         "intersection_osmid": osmid,
         "distance_intersection_m": round(distance, 1),
     }
-    for cle in ("cuisine", "telephone", "website", "horaires"):
+    for cle in ("telephone", "website", "horaires"):
         if resto.get(cle):
             doc[cle] = resto[cle]
     return doc
@@ -131,9 +159,11 @@ def main():
 
         if (mongo_is_setup and neo4j_is_setup
                 and neo4j_manager.nb_restaurants() == mongo_manager.nb_restaurants()):
+            print("bd deja prete"+str(neo4j_manager.nb_restaurants()))
             return
 
         if not neo4j_is_setup:
+            print("DEBUG neo4j pas init")
             # G = ox.graph_from_place(PLACE, network_type="drive")
             G = avec_miroirs(ox.graph_from_place, PLACE, network_type="drive")
             node_rows, edge_rows = reseau_depuis_graphe(G)
@@ -141,6 +171,7 @@ def main():
 
         if not mongo_is_setup:
             index = neo4j_manager.charger_intersections()
+            print(f"DEBUG les tags OSM TAGS : {OSM_TAGS} et son type : {type(OSM_TAGS)}")
             # gdf = ox.features_from_place(PLACE, tags=OSM_TAGS)
             gdf = avec_miroirs(ox.features_from_place, PLACE, tags=OSM_TAGS)
             docs = [construire_document(r, index) for r in restaurants_depuis_gdf(gdf)]

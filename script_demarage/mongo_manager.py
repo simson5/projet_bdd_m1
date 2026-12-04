@@ -20,9 +20,14 @@ class MongoManager:
         self.db = self.client[mongo_db]
         self.restaurants = self.db.restaurants
         # les index pour rendre recherche plus rapide
-        self.restaurants.create_index([("location", GEOSPHERE)]) 
+        self.restaurants.create_index([("adresse.position", GEOSPHERE)])
         self.restaurants.create_index("intersection_osmid")
-        self.restaurants.create_index([("name", 1), ("adresse.rue", 1)])
+        self.restaurants.create_index([("adresse.ville", 1), ("note.moyenne", -1)])
+        self.restaurants.create_index(
+            [("nom", "text"), ("types_cuisine", "text"), ("menu.nom", "text")], default_language="french")
+        # avis : derniers avis d'un restaurant, et un seul avis par commande
+        self.db.avis.create_index([("id_restaurant", 1), ("date", -1)])
+        self.db.avis.create_index("id_commande", unique=True)
 
     def restaurants_deja_importes(self):
         return self.db.restaurants.count_documents({}) > 0
@@ -40,4 +45,3 @@ class MongoManager:
 
     def fermer(self):
         self.client.close()
-
