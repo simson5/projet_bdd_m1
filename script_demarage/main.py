@@ -32,7 +32,7 @@ OVERPASS_URLS = [
     u.strip()
     for u in os.environ.get(
         "OVERPASS_URLS",
-        "https://overpass-api.de/api,https://overpass.kumi.systems/api,https://overpass.private.coffee/api",
+        "https://overpass-api.de/api,https://ovp.dresel.systems/api,https://maps.vk.com/osm/tools/overpass/api,https://overpass.private.coffee/api",
     ).split(",")
     if u.strip()
 ]
