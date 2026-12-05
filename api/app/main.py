@@ -49,6 +49,9 @@ app = FastAPI(
     version="0.1.0",
     openapi_tags=TAGS,
     lifespan=lifespan,
+    # FastAPI 0.165 + opentelemetry 1.46 : les logs de telemetrie font planter chaque requete
+    # (get_logger a change de signature). On n'en a pas besoin : desactives.
+    telemetry={"logs": False},
     # Swagger : "Try it out" deja actif, schemas replies en bas de page
     swagger_ui_parameters={"tryItOutEnabled": True, "defaultModelsExpandDepth": 0},
 )
