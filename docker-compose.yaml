@@ -40,6 +40,10 @@ services:
       - ./cassandra:/scripts:ro
     networks:
       - dropmeal-net
+    environment:
+      # memoire limitee : par defaut Cassandra prend 1/4 de la RAM et se fait tuer (code 137)
+      - MAX_HEAP_SIZE=512M
+      - HEAP_NEWSIZE=128M
     healthcheck:
       test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces'"]
       interval: 15s
@@ -60,6 +64,10 @@ services:
       - NEO4J_AUTH=neo4j/password
       - NEO4J_PLUGINS=["graph-data-science"]
       - NEO4J_dbms_security_procedures_unrestricted=gds.*
+      # memoire limitee pour laisser de la place a Cassandra sur un portable
+      - NEO4J_server_memory_heap_initial__size=512m
+      - NEO4J_server_memory_heap_max__size=1g
+      - NEO4J_server_memory_pagecache_size=256m
     healthcheck:
       test: ["CMD", "wget", "-O", "/dev/null", "-q", "http://localhost:7474"]
       interval: 5s
