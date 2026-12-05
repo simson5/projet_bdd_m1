@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from . import db
-from .routers import commandes, livreurs, restaurants
+from .routers import admin, commandes, livreurs, restaurants
 
 
 @asynccontextmanager
@@ -40,6 +40,7 @@ TAGS = [
     {"name": "Restaurants (MongoDB)", "description": "Catalogue, menus et avis. Requetes R1 a R7 de `mongo/exemple.js`."},
     {"name": "Commandes (Cassandra)", "description": "Commandes, statuts et suivi GPS. Requetes Q1 a Q4b de `cassandra/schema.cql`."},
     {"name": "Livreurs (Neo4j + Cassandra)", "description": "Recherche du livreur (Neo4j, section 7 du notebook) et historique GPS (Q5)."},
+    {"name": "Administration (MongoDB + Neo4j)", "description": "Ajouter / modifier / supprimer des restaurants, gerer les menus et les livreurs (front `web_admin`)."},
     {"name": "Sante", "description": "Etat des connexions aux bases."},
 ]
 
@@ -59,6 +60,7 @@ app = FastAPI(
 app.include_router(restaurants.router)
 app.include_router(commandes.router)
 app.include_router(livreurs.router)
+app.include_router(admin.router)
 
 
 @app.get("/sante", tags=["Sante"], summary="Connexion aux 3 bases")
