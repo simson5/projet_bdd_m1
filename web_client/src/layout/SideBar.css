@@ -34,3 +34,9 @@
     background-color: #e2e8f0;
     color: #000;
 }
+
+.sidebar-nav {
+    padding: 20px;
+    position: sticky;
+    top: 68px; /* Hauteur approximative de la TopBar */
+}
