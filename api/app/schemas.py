@@ -248,3 +248,84 @@ class JourneeLivreur(BaseModel):
     id_livreur: UUID
     jour: date
     points: list[PointGPS]
+
+# ---------------------------------------------------------------------
+# Administration (routers/admin.py) : restaurants, menus, livreurs
+# ---------------------------------------------------------------------
+class RestaurantAdmin(BaseModel):
+    """Ligne de la liste admin (restaurants ouverts ET fermes)."""
+
+    id: str
+    nom: str
+    types_cuisine: list[str] = []
+    rue: str
+    ville: str
+    ouvert: bool
+    note: Note
+    nb_plats: int
+
+
+class PageRestaurants(BaseModel):
+    total: int
+    restaurants: list[RestaurantAdmin]
+
+
+class RestaurantEdition(BaseModel):
+    """Creation ou modification d'un restaurant (le menu se gere a part)."""
+
+    nom: str = Field(min_length=1, max_length=120)
+    types_cuisine: list[str] = []
+    adresse: Adresse
+    ouvert: bool = True
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "nom": "Le Petit Tourangeau",
+                    "types_cuisine": ["francais", "regional"],
+                    "adresse": {
+                        "rue": "12 rue Colbert",
+                        "code_postal": "37000",
+                        "ville": "Tours",
+                        "position": {"latitude": 47.3955, "longitude": 0.6935},
+                    },
+                    "ouvert": True,
+                }
+            ]
+        }
+    )
+
+
+class PlatEdition(BaseModel):
+    """Ajout ou modification d'un plat du menu."""
+
+    nom: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
+    prix: Decimal = Field(gt=0, max_digits=6, decimal_places=2)
+    categorie: Categorie
+    disponible: bool = True
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"nom": "Rillettes de Tours", "description": "Avec pain grille", "prix": "7.50",
+                 "categorie": "entree", "disponible": True}
+            ]
+        }
+    )
+
+
+class LivreurAdmin(BaseModel):
+    id: UUID
+    statut: str
+
+
+class AdresseTrouvee(BaseModel):
+    """Resultat du geocodage (Base Adresse Nationale)."""
+
+    libelle: str
+    rue: str
+    code_postal: str
+    ville: str
+    position: Position
