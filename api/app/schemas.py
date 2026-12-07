@@ -215,15 +215,13 @@ class StatutLivreur(str, Enum):
 
 
 class EtatLivreur(BaseModel):
-    """Envoye toutes les 15-30 s ou au changement de statut -> Neo4j."""
+    """Livreur d'un restaurant : cree (ou met a jour) son noeud Neo4j."""
 
-    position: Position
+    id_restaurant: str = Field(pattern=r"^[0-9a-f]{24}$")  # _id MongoDB
     statut: StatutLivreur = StatutLivreur.disponible
 
     model_config = ConfigDict(
-        json_schema_extra={
-            "examples": [{"position": {"latitude": 47.3905, "longitude": 0.6870}, "statut": "disponible"}]
-        }
+        json_schema_extra={"examples": [{"id_restaurant": "665f1c2e9b1e8a3d4c5b6a71", "statut": "disponible"}]}
     )
 
 
@@ -244,12 +242,6 @@ class PositionGPS(BaseModel):
             ]
         }
     )
-
-
-class LivreurCandidat(BaseModel):
-    id: UUID
-    vol_oiseau_m: float
-    route_m: float
 
 
 class JourneeLivreur(BaseModel):

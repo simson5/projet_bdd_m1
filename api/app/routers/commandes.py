@@ -3,8 +3,17 @@
 POST /commandes est la seule route qui touche les 3 bases.
 """
 
-from fastapi import APIRouter, Query
+from datetime import datetime, timezone
+from decimal import Decimal
+from uuid import UUID, uuid4
 
+from bson import ObjectId
+from bson.decimal128 import Decimal128
+from cassandra.query import UNSET_VALUE, BatchStatement, BatchType
+from fastapi import APIRouter, HTTPException, Query
+
+from .. import neo4j_livreurs
+from ..cql import en_dict, preparer
 from ..db import CassandraDep, MongoDep, Neo4jDep
 from ..parametres import IdClient, IdCommande, erreur
 from ..schemas import (
@@ -15,11 +24,71 @@ from ..schemas import (
     EvenementStatut,
     PointGPS,
 )
-from . import a_implementer
 
 router = APIRouter(tags=["Commandes (Cassandra)"])
 
 INTROUVABLE = erreur(404, "Commande introuvable")
+
+# Requêtes CQL (colonnes : voir cassandra/schema.cql)
+Q1 = "SELECT * FROM commandes WHERE id_commande = ?"
+Q2 = "SELECT * FROM commandes_par_client WHERE id_client = ? LIMIT ?"
+Q3 = "SELECT temps, statut, id_livreur, position FROM statuts_par_commande WHERE id_commande = ?"
+Q4 = "SELECT temps, latitude, longitude FROM positions_par_commande WHERE id_commande = ?"
+Q4B = (
+    "SELECT temps, latitude, longitude FROM positions_par_commande "
+    "WHERE id_commande = ? ORDER BY temps DESC LIMIT 1"
+)
+EXISTE = "SELECT id_livreur FROM commandes WHERE id_commande = ?"
+MAJ_STATUT = "UPDATE commandes SET statut = ? WHERE id_commande = ?"
+INS_STATUT = (
+    "INSERT INTO statuts_par_commande (id_commande, temps, statut, id_livreur, position) "
+    "VALUES (?, ?, ?, ?, ?)"
+)
+INS_COMMANDE = (
+    "INSERT INTO commandes (id_commande, date_commande, id_client, id_restaurant, nom_restaurant, "
+    "id_livreur, adresse_livraison, plats, prix_total, statut) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+)
+INS_PAR_CLIENT = (
+    "INSERT INTO commandes_par_client (id_client, date_commande, id_commande, nom_restaurant, prix_total) "
+    "VALUES (?, ?, ?, ?, ?)"
+)
+
+
+def _commande_existante(cassandra, id_commande):
+    """Retourne la ligne (id_livreur) ou lève 404. Indispensable avant un UPDATE :
+    en CQL, un UPDATE sur une commande inconnue créerait une commande fantôme."""
+    ligne = cassandra.execute(preparer(cassandra, EXISTE), (id_commande,)).one()
+    if ligne is None:
+        raise HTTPException(404, "Commande introuvable")
+    return ligne
+
+
+def enregistrer_commande(cassandra, id_client, id_restaurant, nom_restaurant, adresse, lignes, id_livreur=None):
+    """Étape 3 de POST /commandes : BATCH dans les 3 tables (statut CREEE).
+
+    `adresse` : schemas.Adresse. `lignes` : liste de dict {id_plat, nom, prix_unitaire (Decimal), quantite},
+    déjà relues dans MongoDB. Retourne un dict au format `Commande`."""
+    id_commande, maintenant = uuid4(), datetime.now(timezone.utc)
+    total = sum(l["prix_unitaire"] * l["quantite"] for l in lignes)
+    adr = (adresse.rue, adresse.code_postal, adresse.ville,
+           (adresse.position.latitude, adresse.position.longitude))  # UDT = tuple, dans l'ordre du schema.cql
+    plats = [(l["id_plat"], l["nom"], l["prix_unitaire"], l["quantite"]) for l in lignes]
+    livreur = id_livreur or UNSET_VALUE  # UNSET : pas d'écriture (None créerait un tombstone)
+
+    batch = BatchStatement(batch_type=BatchType.LOGGED)
+    batch.add(preparer(cassandra, INS_COMMANDE),
+              (id_commande, maintenant, id_client, id_restaurant, nom_restaurant, livreur, adr, plats, total, "CREEE"))
+    batch.add(preparer(cassandra, INS_PAR_CLIENT), (id_client, maintenant, id_commande, nom_restaurant, total))
+    batch.add(preparer(cassandra, INS_STATUT), (id_commande, maintenant, "CREEE", livreur, UNSET_VALUE))
+    cassandra.execute(batch)
+
+    return {
+        "id_commande": id_commande, "date_commande": maintenant, "id_client": id_client,
+        "id_restaurant": id_restaurant, "nom_restaurant": nom_restaurant, "id_livreur": id_livreur,
+        "adresse_livraison": adresse.model_dump(),
+        "plats": [dict(l) for l in lignes], "prix_total": total, "statut": "CREEE",
+    }
+
 
 
 @router.post(
@@ -30,7 +99,7 @@ INTROUVABLE = erreur(404, "Commande introuvable")
     responses={
         **erreur(404, "Restaurant ou plat introuvable"),
         **erreur(409, "Restaurant ferme ou plat indisponible"),
-        **erreur(503, "Aucun livreur disponible autour du restaurant"),
+        **erreur(503, "Aucun livreur disponible dans ce restaurant"),
     },
 )
 def passer_commande(
@@ -41,11 +110,39 @@ def passer_commande(
 ):
     """1. **MongoDB** : restaurant ouvert ? plats disponibles ? On relit le nom
        et le prix de chaque plat (le client n'envoie que les id) et on calcule le total.
-    2. **Neo4j** : livreur disponible le plus proche du restaurant, par la route
-       (meme logique que `GET /livreurs/proches`), puis il passe `en_livraison`.
+    2. **Neo4j** : un livreur disponible de ce restaurant, qui passe `en_livraison`.
     3. **Cassandra** : BATCH dans `commandes`, `commandes_par_client` et
        `statuts_par_commande` (statut `CREEE`)."""
-    raise a_implementer()
+    # 1. MongoDB : restaurant ouvert, plats disponibles, nom et prix relus
+    resto = mongo.restaurants.find_one({"_id": ObjectId(commande.id_restaurant)})
+    if resto is None:
+        raise HTTPException(404, "Restaurant introuvable")
+    if not resto["ouvert"]:
+        raise HTTPException(409, "Restaurant ferme")
+    menu = {str(p["_id"]): p for p in resto["menu"]}
+    lignes = []
+    for l in commande.plats:
+        plat = menu.get(l.id_plat)
+        if plat is None:
+            raise HTTPException(404, f"Plat introuvable : {l.id_plat}")
+        if not plat["disponible"]:
+            raise HTTPException(409, f"Plat indisponible : {plat['nom']}")
+        prix = plat["prix"].to_decimal() if isinstance(plat["prix"], Decimal128) else Decimal(str(plat["prix"]))
+        lignes.append({"id_plat": l.id_plat, "nom": plat["nom"], "prix_unitaire": prix, "quantite": l.quantite})
+
+    # 2. Neo4j : un livreur disponible de CE restaurant, passé `en_livraison`
+    id_livreur = neo4j_livreurs.reserver_livreur(neo4j, commande.id_restaurant)
+    if id_livreur is None:
+        raise HTTPException(503, "Aucun livreur disponible dans ce restaurant")
+
+    # 3. Cassandra : si l'écriture échoue, on rend le livreur
+    try:
+        return enregistrer_commande(
+            cassandra, commande.id_client, commande.id_restaurant, resto["nom"],
+            commande.adresse_livraison, lignes, UUID(id_livreur))
+    except Exception:
+        neo4j_livreurs.liberer_livreur(neo4j, id_livreur)
+        raise
 
 
 @router.get(
@@ -56,7 +153,10 @@ def passer_commande(
 )
 def detail_commande(cassandra: CassandraDep, id_commande: IdCommande):
     """Table `commandes` : une lecture sur la cle primaire."""
-    raise a_implementer()
+    ligne = cassandra.execute(preparer(cassandra, Q1), (id_commande,)).one()
+    if ligne is None:
+        raise HTTPException(404, "Commande introuvable")
+    return en_dict(ligne)
 
 
 @router.get(
@@ -69,7 +169,8 @@ def historique_client(
 ):
     """Table `commandes_par_client`, plus recentes d'abord (ordre de clustering).
     Liste vide si le client n'a jamais commande."""
-    raise a_implementer()
+    lignes = cassandra.execute(preparer(cassandra, Q2), (id_client, limite))
+    return [en_dict(l) for l in lignes]
 
 
 @router.get(
@@ -80,7 +181,9 @@ def historique_client(
 )
 def statuts_commande(cassandra: CassandraDep, id_commande: IdCommande):
     """Table `statuts_par_commande`, du plus ancien au plus recent."""
-    raise a_implementer()
+    _commande_existante(cassandra, id_commande)
+    lignes = cassandra.execute(preparer(cassandra, Q3), (id_commande,))
+    return [en_dict(l) for l in lignes]
 
 
 @router.post(
@@ -95,7 +198,19 @@ def changer_statut(
     """Ajoute une ligne dans `statuts_par_commande` et met a jour `commandes.statut` (upsert).
 
     `ARRIVE` ou `ANNULEE` : le livreur redevient `disponible` dans Neo4j."""
-    raise a_implementer()
+    id_livreur = _commande_existante(cassandra, id_commande).id_livreur
+    statut = changement.statut.value
+    p = changement.position
+    position = (p.latitude, p.longitude) if p else UNSET_VALUE
+
+    batch = BatchStatement(batch_type=BatchType.LOGGED)
+    batch.add(preparer(cassandra, MAJ_STATUT), (statut, id_commande))
+    batch.add(preparer(cassandra, INS_STATUT),
+              (id_commande, datetime.now(timezone.utc), statut, id_livreur or UNSET_VALUE, position))
+    cassandra.execute(batch)
+
+    if id_livreur and statut in ("ARRIVE", "ANNULEE"):  # le livreur est de nouveau libre
+        neo4j_livreurs.liberer_livreur(neo4j, str(id_livreur))
 
 
 @router.get(
@@ -106,7 +221,9 @@ def changer_statut(
 )
 def trajet_commande(cassandra: CassandraDep, id_commande: IdCommande):
     """Table `positions_par_commande`, tous les points dans l'ordre."""
-    raise a_implementer()
+    _commande_existante(cassandra, id_commande)
+    lignes = cassandra.execute(preparer(cassandra, Q4), (id_commande,))
+    return [en_dict(l) for l in lignes]
 
 
 @router.get(
@@ -118,4 +235,7 @@ def trajet_commande(cassandra: CassandraDep, id_commande: IdCommande):
 def derniere_position(cassandra: CassandraDep, id_commande: IdCommande):
     """Table `positions_par_commande` : `ORDER BY temps DESC LIMIT 1`.
     Le client rappelle cette route toutes les 2-3 s."""
-    raise a_implementer()
+    ligne = cassandra.execute(preparer(cassandra, Q4B), (id_commande,)).one()
+    if ligne is None:
+        raise HTTPException(404, "Aucune position pour cette commande")
+    return en_dict(ligne)
