@@ -1,1 +1,31 @@
+.home-page {
+    display: flex;
+    flex-direction: column;
+    gap: 32px; /* Espace vertical entre chaque catégorie */
+    max-width: 100%;
+    overflow-x: hidden; /* Évite que toute la page déborde */
+}
 
+.section-title {
+    margin-bottom: 12px;
+    font-size: 1.3rem;
+}
+
+/* Le conteneur qui scrolle horizontalement */
+.horizontal-scroll-container {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    padding-bottom: 12px; /* Espace pour la barre de scroll */
+    scroll-behavior: smooth;
+}
+
+/* adresse non renseignée */
+.address-prompt-card {
+    background-color: #f8fafc;
+    border: 1px dashed #94a3b8;
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    color: #475569;
+}

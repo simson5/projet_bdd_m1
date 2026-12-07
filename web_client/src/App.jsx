@@ -3,6 +3,7 @@ import { ROUTES } from './routes';
 import StartPage from './StartPage';
 import HomePage from './HomePage';
 import Layout from './layout/Layout';
+import SearchResults from './SearchResults';
 
 function App() {
   return (
@@ -11,6 +12,7 @@ function App() {
         <Route path={ROUTES.START} element={<StartPage />} />
         <Route element={<Layout />}>
           <Route path={ROUTES.ACCUEIL} element={<HomePage />} />
+          <Route path={ROUTES.RECHERCHE} element={<SearchResults />} />
         </Route>
         
       </Routes>

@@ -1,0 +1,21 @@
+.app-layout {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh; /* Prend toute la hauteur de l'écran */
+}
+
+.layout-body {
+    display: flex;
+    flex: 1; /* Remplit l'espace restant sous la TopBar */
+}
+
+.layout-sidebar {
+    width: 250px; /* Largeur de votre sidebar */
+    background-color: #f4f4f4; /* Couleur de fond optionnelle */
+    border-right: 1px solid #ddd;
+}
+
+.layout-main {
+    flex: 1; /* Prend tout l'espace restant à droite */
+    padding: 20px;
+}
