@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Star, Clock, MapPin } from 'lucide-react';
-import { restaurantApi } from './services/api';
+// import { restaurantApi } from './services/api';
+import { apiService } from './services/apiService';
 import { DishCard } from './composant/Card';
 import './RestaurantPage.css';
 
@@ -14,7 +15,7 @@ function RestaurantPage() {
 
     useEffect(() => {
         setLoading(true);
-        restaurantApi.getRestaurantById(id).then((data) => {
+        apiService.getRestaurantById(id).then((data) => {
             setRestaurant(data);
             setLoading(false);
         });
@@ -30,13 +31,17 @@ function RestaurantPage() {
             </button>
 
             <div className="restaurant-header">
-                <img src={restaurant.image} alt={restaurant.name} className="restaurant-banner" />
+                {/* <img src={restaurant.image} alt={restaurant.name} className="restaurant-banner" /> */}
                 <div className="restaurant-info">
-                    <h1>{restaurant.name}</h1>
+                    <h1>{restaurant.nom}</h1>
                     <div className="restaurant-meta">
-                        <span><Star size={16} /> {restaurant.rating}</span>
-                        <span><Clock size={16} /> {restaurant.deliveryTime}</span>
-                        <span><MapPin size={16} /> {restaurant.address}</span>
+                        <span>
+                            <Star size={16} /> {(restaurant.note?.moyenne ?? 0).toFixed(1)} ({restaurant.note?.nb_avis ?? 0} avis)
+                        </span>
+                        {/* <span><Clock size={16} /> {restaurant.deliveryTime}</span> */}
+                        <span>
+                            <MapPin size={16} /> {[restaurant.adresse?.rue, restaurant.adresse?.code_postal, restaurant.adresse?.ville].filter(Boolean).join(', ')}
+                        </span>
                     </div>
                 </div>
             </div>

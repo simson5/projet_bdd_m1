@@ -3,8 +3,8 @@ import { useState, useContext, useEffect } from 'react';
 import { UserContext } from '../context/UserContext.jsx';
 import { ShoppingBasket, Search, MapPin, Trash2, Plus, Minus, X, Bike } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { restaurantApi } from '../services/api';
 import { ROUTES } from '../routes';
+import { apiService } from '../services/apiService.js';
 
 
 function TopBar() {
@@ -106,7 +106,7 @@ function SearchManyRestaurantOrFood() {
         }
 
         const timer = setTimeout(() => {
-            restaurantApi.getSuggestions(texte).then((data) => {
+            apiService.getSuggestions(texte).then((data) => {
                 setSuggestions(data);
                 setShowDropdown(true);
             });
@@ -126,9 +126,9 @@ function SearchManyRestaurantOrFood() {
 
     // Quand on clique sur une proposition dans la liste déroulante
     const handleSelectSuggestion = (suggestion) => {
-        setTexte(suggestion.label);
+        setTexte(suggestion.nom);
         setShowDropdown(false);
-        navigate(`/recherche?q=${encodeURIComponent(suggestion.label)}`);
+        navigate(`/recherche?q=${encodeURIComponent(suggestion.nom)}`);
     };
 
     return (
@@ -154,8 +154,8 @@ function SearchManyRestaurantOrFood() {
                             key={`${item.type}-${item.id}`} 
                             onClick={() => handleSelectSuggestion(item)}
                         >
-                            <span>{item.label}</span>
-                            <small className="suggestion-badge">{item.type}</small>
+                            <span>{item.nom}</span>
+                            <small className="suggestion-badge">{item.types_cuisine?.join(', ')}</small>
                         </li>
                     ))}
                 </ul>

@@ -19,35 +19,35 @@ function DishModal({ dish, onClose }) {
                     <X size={20} />
                 </button>
 
-                {dish.image && (
+                {/* {dish.image && (
                     <img
                         src={dish.image}
                         alt={dish.name}
                         className="dish-modal-img"
                     />
-                )}
+                )} */}
 
                 <div className="dish-modal-body">
                     <div className="dish-modal-header">
                         <div>
-                            {dish.category && (
-                                <span className="dish-category">{dish.category}</span>
+                            {dish.categorie && (
+                                <span className="dish-category">{dish.categorie}</span>
                             )}
-                            <h2>{dish.name}</h2>
-                            {dish.restaurantName && (
+                            <h2>{dish.nom}</h2>
+                            {dish.restaurant_nom && (
                                 <p className="sub-text" style={{ margin: '4px 0 0 0' }}>
-                                    Chez {dish.restaurantName}
+                                    Chez {dish.restaurant_nom}
                                 </p>
                             )}
                         </div>
                         <span className="dish-modal-price">
-                            {(dish.price ?? 0).toFixed(2)} €
+                            {Number(dish.prix ?? 0).toFixed(2)} €
                         </span>
                     </div>
 
                     <div className="dish-modal-meta">
-                        <span>⭐ {dish.rating}</span>
-                        {dish.calories && <span>🔥 {dish.calories} kcal</span>}
+                        <span>⭐ {/* {dish.rating} */ }</span>
+                        {/* {dish.calories && <span>🔥 {dish.calories} kcal</span>} */}
                     </div>
 
                     {dish.description && (
@@ -84,7 +84,7 @@ function DishModal({ dish, onClose }) {
                             onClose();
                         }}
                     >
-                        Ajouter au panier • {(dish.price ?? 0).toFixed(2)} €
+                        Ajouter au panier • {Number(dish.prix ?? 0).toFixed(2)} €
                     </button>
                 </div>
             </div>

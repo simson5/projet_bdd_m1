@@ -13,11 +13,11 @@ function RestaurantCard({ resto }) {
             className="item-card clickable-card"
             onClick={() => navigate(`/restaurant/${resto.id}`)}
         >
-            <img src={resto.image} alt={resto.name} className="card-img" />
-            <h4>{resto.name}</h4>
+            {/* <img src={resto.image} alt={resto.nom} className="card-img" /> */}
+            <h4>{resto.nom}</h4>
             <div className="card-footer">
-                <span>⭐ {resto.rating}</span>
-                <span>🕒 {resto.deliveryTime}</span>
+                <span>⭐ {resto.rating ?? 0.0}</span>
+                <span>🕒 {resto.deliveryTime ?? 0.0}</span>
             </div>
         </div>
     );
@@ -35,10 +35,10 @@ function DishCard({ dish, showRestaurant = true }) {
             <div className="item-card dish-card">
                 <div className="dish-card-content">
                     <div className="dish-card-top">
-                        <h4>{dish.name}</h4>
+                        <h4>{dish.nom}</h4>
                         <div className="dish-card-actions">
-                            {dish.category && (
-                                <span className="dish-category">{dish.category}</span>
+                            {dish.categorie && (
+                                <span className="dish-category">{dish.categorie}</span>
                             )}
                             <button
                                 type="button"
@@ -51,8 +51,8 @@ function DishCard({ dish, showRestaurant = true }) {
                         </div>
                     </div>
 
-                    {showRestaurant && dish.restaurantName && (
-                        <p className="sub-text">Chez {dish.restaurantName}</p>
+                    {showRestaurant && dish.restaurant_nom && (
+                        <p className="sub-text">Chez {dish.restaurant_nom}</p>
                     )}
 
                     {dish.description && (
@@ -62,8 +62,8 @@ function DishCard({ dish, showRestaurant = true }) {
 
                 <div className="dish-card-bottom">
                     <div className="card-footer">
-                        <span className="dish-price">{(dish.price ?? 0).toFixed(2)} €</span>
-                        <span>⭐ {dish.rating}</span>
+                        <span className="dish-price">{Number(dish.prix ?? 0).toFixed(2)} €</span>
+                        <span>⭐{/*  {dish.rating} */ }</span>
                     </div>
 
                     <button

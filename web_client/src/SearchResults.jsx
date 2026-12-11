@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { RestaurantCard, DishCard } from './composant/Card';
-import { restaurantApi } from './services/api';
+import { apiService } from './services/apiService';
 
 function SearchResults() {
     const [searchParams] = useSearchParams();
@@ -11,10 +11,21 @@ function SearchResults() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        if (!query) return;
+        if (!query) {
+            setLoading(false);
+            return;
+        }
         setLoading(true);
-        restaurantApi.searchFull(query).then((data) => {
-            setResults(data);
+        apiService.searchFull(query).then((data) => {
+            // Si data est un tableau (renvoyé par /restaurants/recherche), on le met dans restaurants
+            if (Array.isArray(data)) {
+                setResults({ restaurants: data, dishes: [] });
+            } else {
+                setResults({
+                    restaurants: data?.restaurants ?? [],
+                    dishes: data?.dishes ?? [],
+                });
+            }
             setLoading(false);
         });
     }, [query]); // Se relance automatiquement si l'utilisateur fait une nouvelle recherche
@@ -25,19 +36,19 @@ function SearchResults() {
         <div className="search-results-page">
             <h1>Résultats pour "{query}"</h1>
 
-            <h2>Restaurants ({results.restaurants.length})</h2>
+            <h2>Restaurants ({results?.restaurants?.length ?? 0})</h2>
             <div className="results-grid">
-                {results.restaurants.map((resto) => (
+                {results?.restaurants?.map((resto) => (
                     <RestaurantCard key={resto.id} resto={resto} />
                 ))}
             </div>
 
-            <h2>Plats ({results.dishes.length})</h2>
+            {/* <h2>Plats ({results?.dishes?.length ?? 0})</h2>
             <div className="results-grid">
-                {results.dishes.map((dish) => (
+                {results?.dishes?.map((dish) => (
                     <DishCard key={dish.id} dish={dish} />
                 ))}
-            </div>
+            </div> */}
         </div>
     );
 }

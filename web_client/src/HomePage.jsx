@@ -3,8 +3,8 @@ import { useState, useEffect, useContext } from 'react';
 import { UserContext } from './context/UserContext';
 import HorizontalSection from './composant/HorizontalSection';
 import { RestaurantCard, DishCard } from './composant/Card';
-import { restaurantApi } from './services/api';
-
+//import { restaurantApi } from './services/api';
+import { apiService } from './services/apiService';
 
 function HomePage() {
   	const { user } = useContext(UserContext);
@@ -13,7 +13,7 @@ function HomePage() {
     // États qui reçoivent directement les données triées par l'API
     const [topRestos, setTopRestos] = useState([]);
     const [nearbyRestos, setNearbyRestos] = useState([]);
-    const [topDishes, setTopDishes] = useState([]);
+    const [cheapestDishes, setCheapestDishes] = useState([]);
     const [fastRestos, setFastRestos] = useState([]);
     const [loading, setLoading] = useState(true);
 
@@ -22,12 +22,13 @@ function HomePage() {
         async function loadGeneralData() {
             setLoading(true);
             const [top, dishes, fast] = await Promise.all([
-                restaurantApi.getTopRated(),
-                restaurantApi.getTopDishes(),
-                restaurantApi.getFastDelivery(),
+                apiService.getTopRated(),
+                apiService.getCheapestDishes(),
+                [],
+                //restaurantApi.getFastDelivery(),
             ]);
             setTopRestos(top);
-            setTopDishes(dishes);
+            setCheapestDishes(dishes);
             setFastRestos(fast);
             setLoading(false);
         }
@@ -40,7 +41,7 @@ function HomePage() {
             setNearbyRestos([]);
             return;
         }
-        restaurantApi.getNearby(user.adresse).then((data) => {
+        apiService.getNearby(user.adresse).then((data) => {
             setNearbyRestos(data);
         });
     }, [user?.adresse, hasAddress]);
@@ -75,18 +76,18 @@ function HomePage() {
             </HorizontalSection>
 
             {/* SECTION 3 : Plats populaires */}
-            <HorizontalSection title="🔥 Les plats les mieux notés">
-                {topDishes.map((dish) => (
+            <HorizontalSection title="🔥 Les plats les moins chers">
+                {cheapestDishes.map((dish) => (
                     <DishCard key={dish.id} dish={dish} />
                 ))}
             </HorizontalSection>
 
             {/* SECTION 4 : Livraison rapide */}
-            <HorizontalSection title="⚡ Livraison rapide">
+            {/* <HorizontalSection title="⚡ Livraison rapide">
                 {fastRestos.map((resto) => (
                     <RestaurantCard key={resto.id} resto={resto} />
                 ))}
-            </HorizontalSection>
+            </HorizontalSection> */}
         </div>
     );
 }
