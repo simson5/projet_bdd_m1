@@ -1,28 +1,86 @@
 .home-page {
     display: flex;
     flex-direction: column;
-    gap: 32px; /* Espace vertical entre chaque catégorie */
-    max-width: 100%;
-    overflow-x: hidden; /* Évite que toute la page déborde */
+    gap: 32px;
+    width: 100%;
+    min-width: 0;
+}
+
+.home-section {
+    width: 100%;
+    min-width: 0;
+}
+
+.section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
 }
 
 .section-title {
-    margin-bottom: 12px;
+    margin: 0;
     font-size: 1.3rem;
+    color: #0f172a;
 }
 
-/* Le conteneur qui scrolle horizontalement */
+.section-nav-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.scroll-arrow-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid #cbd5e1;
+    background: white;
+    color: #0f172a;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.scroll-arrow-btn:hover {
+    background: #0f172a;
+    color: white;
+    border-color: #0f172a;
+}
+
+/* Conteneur qui scrolle uniquement à l'intérieur de sa zone */
 .horizontal-scroll-container {
     display: flex;
     gap: 16px;
     overflow-x: auto;
-    padding-bottom: 12px; /* Espace pour la barre de scroll */
+    padding: 4px 2px 14px 2px;
     scroll-behavior: smooth;
+    width: 100%;
 }
 
-/* adresse non renseignée */
+/* Barre de défilement fine et moderne */
+.horizontal-scroll-container::-webkit-scrollbar {
+    height: 6px;
+}
+
+.horizontal-scroll-container::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 999px;
+}
+
+.horizontal-scroll-container::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 999px;
+}
+
+.horizontal-scroll-container::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+/* Adresse non renseignée */
 .address-prompt-card {
-    background-color: #f8fafc;
+    background-color: #ffffff;
     border: 1px dashed #94a3b8;
     border-radius: 12px;
     padding: 20px;

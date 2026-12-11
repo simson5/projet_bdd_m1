@@ -1,9 +1,11 @@
 import './TopBar.css';
 import { useState, useContext, useEffect } from 'react';
 import { UserContext } from '../context/UserContext.jsx';
-import { ShoppingBasket, Search, MapPin  } from 'lucide-react';
+import { ShoppingBasket, Search, MapPin, Trash2, Plus, Minus, X, Bike } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { restaurantApi } from '../services/api';
+import { ROUTES } from '../routes';
+
 
 function TopBar() {
     return (
@@ -14,9 +16,10 @@ function TopBar() {
             <div className="search-container">
                 <SearchManyRestaurantOrFood />
             </div>
+            <ActiveOrderButton />
             <Cart />
         </div>
-    )
+    );
 }
 
 function MenuBurger() {
@@ -162,11 +165,107 @@ function SearchManyRestaurantOrFood() {
 }
 
 function Cart() {
+    const { user, updateQuantity, removeFromCart, placeOrder } = useContext(UserContext);
+    const [isCartOpen, setIsCartOpen] = useState(false);
+    const navigate = useNavigate();
+
+    const totalItems = user.cart.reduce((sum, item) => sum + item.quantity, 0);
+    const totalPrice = user.cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+    const handleOrder = () => {
+        placeOrder();
+        setIsCartOpen(false);
+        navigate(ROUTES.COMMANDE);
+    };
+
     return (
         <div className="cart">
-            <button>Panier <ShoppingBasket size={18} /></button>
+            <button className="cart-trigger-btn" onClick={() => setIsCartOpen(true)}>
+                Panier <ShoppingBasket size={18} />
+                {totalItems > 0 && <span className="cart-badge">{totalItems}</span>}
+            </button>
+
+            {isCartOpen && (
+                <div className="cart-drawer-overlay" onClick={() => setIsCartOpen(false)}>
+                    <div className="cart-drawer" onClick={(e) => e.stopPropagation()}>
+                        <div className="cart-drawer-header">
+                            <h3>Votre panier ({totalItems})</h3>
+                            <button className="icon-btn" onClick={() => setIsCartOpen(false)}>
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        <div className="cart-drawer-body">
+                            {user.cart.length === 0 ? (
+                                <p className="empty-cart-msg">Votre panier est vide.</p>
+                            ) : (
+                                <ul className="cart-items-list">
+                                    {user.cart.map((item) => (
+                                        <li key={item.id} className="cart-item">
+                                            <div className="cart-item-info">
+                                                <strong>{item.name}</strong>
+                                                <small>{item.restaurantName}</small>
+                                                <span>{(item.price * item.quantity).toFixed(2)} €</span>
+                                            </div>
+                                            <div className="cart-item-controls">
+                                                <button onClick={() => updateQuantity(item.id, -1)}>
+                                                    <Minus size={14} />
+                                                </button>
+                                                <span>{item.quantity}</span>
+                                                <button onClick={() => updateQuantity(item.id, 1)}>
+                                                    <Plus size={14} />
+                                                </button>
+                                                <button 
+                                                    className="delete-item-btn" 
+                                                    onClick={() => removeFromCart(item.id)}
+                                                >
+                                                    <Trash2 size={14} />
+                                                </button>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+
+                        {user.cart.length > 0 && (
+                            <div className="cart-drawer-footer">
+                                <div className="cart-total">
+                                    <span>Total</span>
+                                    <strong>{totalPrice.toFixed(2)} €</strong>
+                                </div>
+                                <button className="checkout-btn" onClick={handleOrder}>
+                                    Commander
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
-    )
+    );
+}
+
+function ActiveOrderButton() {
+    const { user } = useContext(UserContext);
+    const navigate = useNavigate();
+
+    const orderCount = user?.orders?.length || 0;
+    if (orderCount === 0) return null;
+
+    return (
+        <button 
+            type="button" 
+            className="active-order-btn"
+            onClick={() => navigate(ROUTES.COMMANDE)}
+        >
+            <Bike size={18} />
+            <span>
+                {orderCount > 1 ? `Suivre mes commandes (${orderCount})` : 'Suivre la commande'}
+            </span>
+            <span className="pulse-dot"></span>
+        </button>
+    );
 }
 
 export default TopBar;

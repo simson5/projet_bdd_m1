@@ -1,21 +1,31 @@
 .app-layout {
     display: flex;
     flex-direction: column;
-    min-height: 100vh; /* Prend toute la hauteur de l'écran */
+    min-height: 100vh;
+}
+
+.layout-header {
+    position: sticky;
+    top: 0;
+    z-index: 200;
+    width: 100%;
 }
 
 .layout-body {
     display: flex;
-    flex: 1; /* Remplit l'espace restant sous la TopBar */
+    flex: 1;
+    min-width: 0;
 }
 
 .layout-sidebar {
-    width: 250px; /* Largeur de votre sidebar */
-    background-color: #f4f4f4; /* Couleur de fond optionnelle */
-    border-right: 1px solid #ddd;
+    width: 240px;
+    flex-shrink: 0;
+    background-color: #ffffff;
+    border-right: 1px solid #e2e8f0;
 }
 
 .layout-main {
-    flex: 1; /* Prend tout l'espace restant à droite */
-    padding: 20px;
+    flex: 1;
+    min-width: 0;
+    padding: 24px;
 }

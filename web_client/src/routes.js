@@ -3,4 +3,6 @@ export const ROUTES = {
   ACCUEIL: '/accueil',
   PROFIL: '/profil',
   RECHERCHE: '/recherche',
+  RESTAURANT: '/restaurant/:id',
+  COMMANDE: '/commande',
 };
