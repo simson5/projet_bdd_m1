@@ -1,0 +1,31 @@
+.app-layout {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.layout-header {
+    position: sticky;
+    top: 0;
+    z-index: 200;
+    width: 100%;
+}
+
+.layout-body {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+}
+
+.layout-sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    background-color: #ffffff;
+    border-right: 1px solid #e2e8f0;
+}
+
+.layout-main {
+    flex: 1;
+    min-width: 0;
+    padding: 24px;
+}

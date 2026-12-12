@@ -65,11 +65,13 @@ def _existe_ou_404(mongo, oid):
 def lister_restaurants(
     mongo: MongoDep,
     ville: str = Query("Tours", openapi_examples={"exemple": {"value": "Tours"}}),
+    limite: int = Query(50, ge=1, le=100, description="Nombre max de résultats"),
 ):
     """Restaurants **ouverts** d'une ville, mieux notes d'abord.
 
     Index `{adresse.ville: 1, note.moyenne: -1}`."""
-    docs = mongo.restaurants.find({"adresse.ville": ville, "ouvert": True}).sort("note.moyenne", -1)
+    docs = mongo.restaurants.find({"adresse.ville": ville, "ouvert": True}).sort("note.moyenne", -1).limit(limite)
+    #print(f"lister_restaurants({ville}) -> {docs.count()} restaurants")
     return [_resume(d) for d in docs]
 
 
@@ -101,12 +103,13 @@ def restaurants_proches(
 def rechercher_restaurants(
     mongo: MongoDep,
     q: str = Query(min_length=2, openapi_examples={"exemple": {"value": "pizza"}}),
+    limite: int = Query(50, ge=1, le=100, description="Nombre max de résultats"),
 ):
     """Recherche sur le nom du restaurant, la cuisine et le nom des plats
     (`$text`, index texte en francais), meilleur score d'abord."""
     docs = (mongo.restaurants
             .find({"$text": {"$search": q}}, {"score": {"$meta": "textScore"}})
-            .sort([("score", {"$meta": "textScore"})]))
+            .sort([("score", {"$meta": "textScore"})]).limit(limite))
     return [_resume(d) for d in docs]
 
 
@@ -205,3 +208,43 @@ def noter_restaurant(mongo: MongoDep, id_restaurant: IdRestaurant, avis: AvisCre
         "note.moyenne": {"$round": [
             {"$divide": [{"$add": ["$note.somme", n]}, {"$add": ["$note.nb_avis", 1]}]}, 2]},
     }}])
+
+
+@router.get("/plats/moins-chers", summary="Plats disponibles les moins chers sans doublons")
+def plats_moins_chers(
+    mongo: MongoDep,
+    limite: int = Query(10, ge=1, le=50, description="Nombre max de plats à renvoyer"),
+):
+    pipeline = [
+        {"$match": {"ouvert": True}},
+        {"$unwind": "$menu"},
+        {"$match": {"menu.disponible": True}},
+        {"$sort": {"menu.prix": 1}},
+        {
+            "$group": {
+                "_id": {"$toLower": "$menu.nom"},
+                "plat_id": {"$first": "$menu._id"},
+                "nom": {"$first": "$menu.nom"},
+                "description": {"$first": "$menu.description"},
+                "prix": {"$first": "$menu.prix"},
+                "categorie": {"$first": "$menu.categorie"},
+                "restaurant_id": {"$first": "$_id"},
+                "restaurant_nom": {"$first": "$nom"},
+            }
+        },
+        {"$sort": {"prix": 1}},
+        {"$limit": limite},
+        {
+            "$project": {
+                "_id": 0,
+                "id": {"$toString": "$plat_id"},
+                "nom": 1,
+                "description": {"$ifNull": ["$description", ""]},
+                "prix": {"$toDouble": "$prix"},
+                "categorie": 1,
+                "restaurant_id": {"$toString": "$restaurant_id"},
+                "restaurant_nom": 1,
+            }
+        },
+    ]
+    return list(mongo.restaurants.aggregate(pipeline))

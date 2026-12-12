@@ -19,15 +19,15 @@ services:
       timeout: 5s
       retries: 5
 
-  redis:
-    image: redis:8.10.3-alpine # a voir si on prend version OG
-    container_name: livraison-redis-db
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis-volume-dropmeal:/data
-    networks:
-      - dropmeal-net
+  # redis:
+  #   image: redis:8.10.3-alpine # a voir si on prend version OG
+  #   container_name: livraison-redis-db
+  #   ports:
+  #     - "6379:6379"
+  #   volumes:
+  #     - redis-volume-dropmeal:/data
+  #   networks:
+  #     - dropmeal-net
 
   cassandra:
     image: cassandra:5.0.9
@@ -90,6 +90,36 @@ services:
         condition: service_completed_successfully
       cassandra-init:
         condition: service_completed_successfully
+
+  web_client:
+    build: ./web_client
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./web_client:/app
+      - /app/node_modules # Empêche d'écraser les node_modules du conteneur
+    environment:
+      - API_URL=http://api:8000
+    networks:
+      - dropmeal-net
+    depends_on:
+      api:
+        condition: service_started
+
+  web_admin:
+    build: ./web_admin
+    ports:
+      - "5174:5174"
+    volumes:
+      - ./web_admin:/app
+      - /app/node_modules # Empêche d'écraser les node_modules du conteneur
+    environment:
+      - API_URL=http://api:8000
+    networks:
+      - dropmeal-net
+    depends_on:
+      api:
+        condition: service_started
 
   # services qui s'executent une seule fois
   importer-data-opensteam:
