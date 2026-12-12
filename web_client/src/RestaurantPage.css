@@ -307,3 +307,10 @@
     padding: 13px;
     font-size: 1rem;
 }
+.restaurant-ferme {
+    background: #fff4e6;
+    color: #d9480f;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin: 0 0 16px;
+}

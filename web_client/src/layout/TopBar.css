@@ -362,3 +362,22 @@
         box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
     }
 }
+.cart-adresse {
+    display: block;
+    color: #868e96;
+    margin: 4px 0 8px;
+}
+
+.cart-erreur {
+    background: #fff5f5;
+    color: #c92a2a;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin: 0 0 8px;
+    font-size: 0.9em;
+}
+
+.checkout-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

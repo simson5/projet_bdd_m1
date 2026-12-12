@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Star, Clock, MapPin } from 'lucide-react';
-// import { restaurantApi } from './services/api';
+import { ArrowLeft, Star, MapPin } from 'lucide-react';
 import { apiService } from './services/apiService';
 import { DishCard } from './composant/Card';
 import './RestaurantPage.css';
@@ -15,10 +14,10 @@ function RestaurantPage() {
 
     useEffect(() => {
         setLoading(true);
-        apiService.getRestaurantById(id).then((data) => {
-            setRestaurant(data);
-            setLoading(false);
-        });
+        apiService.getRestaurantById(id)
+            .then((data) => setRestaurant(data))
+            .catch(() => setRestaurant(null))
+            .finally(() => setLoading(false));
     }, [id]);
 
     if (loading) return <p>Chargement du menu...</p>;
@@ -29,6 +28,10 @@ function RestaurantPage() {
             <button className="back-btn" onClick={() => navigate(-1)}>
                 <ArrowLeft size={16} /> Retour
             </button>
+
+            {!restaurant.ouvert && (
+                <p className="restaurant-ferme">Ce restaurant est fermé pour le moment : les commandes sont refusées.</p>
+            )}
 
             <div className="restaurant-header">
                 {/* <img src={restaurant.image} alt={restaurant.name} className="restaurant-banner" /> */}
@@ -54,10 +57,10 @@ function RestaurantPage() {
                 ) : (
                     <div className="menu-grid">
                         {restaurant.menu.map((dish) => (
-                            <DishCard 
-                                key={dish.id} 
-                                dish={dish} 
-                                showRestaurant={false} 
+                            <DishCard
+                                key={dish.id}
+                                dish={{ ...dish, restaurant_id: restaurant.id, restaurant_nom: restaurant.nom }}
+                                showRestaurant={false}
                             />
                         ))}
                     </div>

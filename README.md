@@ -17,15 +17,16 @@ application de livraison, bute est de faire la manipulation des diferent base de
 ## Resumé
 ### Quand un client passe commande
 1. Il parcourt les restaurants et les menus dans ``MongoDB`` (avec un cache ``Redis`` pour les plus consultés).
-2. Il valide : la commande est enregistrée dans ``Cassandra``.
-3. ``Neo4j`` trouve le livreur disponible le plus proche du restaurant (par la route).
-4. ``Neo4j`` calcule l'itinéraire  restaurant/livreur -> client.
+2. Il valide : ``MongoDB`` vérifie le restaurant et relit les prix, ``Neo4j`` prend un livreur disponible au hasard
+   (flotte commune, pas rattachée à un restaurant), la commande est enregistrée dans ``Cassandra``.
+3. ``Neo4j`` calcule l'itinéraire restaurant -> client : plus court chemin par les rues (Dijkstra, GDS).
 
 ### Pendant la livraison
-1. Le livreur envoie sa position toutes les secondes : elle est archivée dans ``Cassandra``, avec chaque changement de statut.
-2. Toutes les 15 à 30 s (ou quand son statut change), sa position est aussi mise à jour dans ``Neo4j`` pour la recherche de livreurs.
-3. Le client voit le livreur avancer sur la carte (lecture de la dernière position dans ``Cassandra``).
-4. Livreur mets a jours status de livraison. Le client note le restaurant : son score est mis à jour dans MongoDB.
+On n'a pas d'application livreur : la livraison est **simulée** par l'API (`api/app/simulation.py`).
+1. Statuts ``CREEE`` -> ``ACCEPTEE`` -> ``EN_PREPARATION`` -> ``DEPART`` -> ``ARRIVE``, archivés dans ``Cassandra``.
+2. Pendant le trajet, le livreur suit l'itinéraire et sa position est écrite chaque seconde dans ``Cassandra``.
+3. Le client voit le livreur avancer sur la carte et un compte à rebours (dernière position lue dans ``Cassandra``).
+4. À l'arrivée, le livreur redevient disponible (``Neo4j``) et le client note le restaurant : son score est mis à jour dans ``MongoDB``.
 
 ## Distribution et réplication
 ...
@@ -103,7 +104,7 @@ classDiagram
 
 Liens avec les autres bases :
 - `restaurants._id` -> Cassandra `commandes.id_restaurant` ; `menu._id` -> Cassandra `ligne_commande.id_plat`.
-- `adresse.position` (GeoJSON `[longitude, latitude]`, attention a l'ordre) -> Neo4j `trouver_livreur(lat, lon)`. #
+- `adresse.position` (GeoJSON `[longitude, latitude]`, attention a l'ordre) -> point de depart de l'itineraire Neo4j.
 - `avis.id_client`, `avis.id_commande` -> UUID Cassandra. ?
 - `restaurants._id` -> Neo4j `Restaurant.mongo_id` (copie par [`neo4j/restaurants.py`](neo4j/restaurants.py)).
 
@@ -114,9 +115,7 @@ Notebook : [`reseau_routier_tours.ipynb`](reseau_routier_tours.ipynb) (import du
 flowchart LR
     L(["<b>Livreur</b>
     id : String
-    statut : String
-    position : Point
-    maj : DateTime"])
+    statut : String"])
     I1(["<b>Intersection A</b>
     osmid : String
     latitude : Float
@@ -127,17 +126,17 @@ flowchart LR
     nom : String
     position : Point"])
 
-    L -- "<b>[PROCHE_DE]</b>" --> I1
     R -- "<b>[PROCHE_DE]</b>" --> I2
     I1 -- "<b>[ROUTE]</b>
     name : String
     length : Float" --> I2
 ```
 - `Intersection.osmid` : identifiant OpenStreetMap, unique (contrainte).
-- `Livreur.id` : même identifiant que `id_livreur` dans Cassandra, unique (contrainte). `statut` : `disponible` ou `en_livraison`. #
-- `Livreur.position` : index spatial (`POINT INDEX`). Un livreur sans mise à jour (`maj`) depuis 2 min est considéré comme déconnecté. #
-- Recherche du livreur : filtre à vol d'oiseau (index spatial) puis Dijkstra par la route vers le restaurant. #
-- `Restaurant.mongo_id` : `_id` du restaurant dans MongoDB, unique (contrainte). MongoDB reste la source de vérité : Neo4j ne garde que la position et l'intersection la plus proche (`PROCHE_DE`), calculée une fois par [`neo4j/restaurants.py`](neo4j/restaurants.py). La recherche de livreur part directement de cette intersection.
+- `Livreur.id` : même identifiant que `id_livreur` dans Cassandra, unique (contrainte). `statut` : `disponible` ou `en_livraison`.
+- Livreurs : une flotte commune (`NB_LIVREURS`, 10 par défaut) créée au démarrage de l'API, sans position ni restaurant ;
+  une commande prend un livreur `disponible` au hasard (choix d'équipe : simple, pas de recherche par la route).
+- Itinéraire : Dijkstra (GDS, pondéré par `ROUTE.length`) de l'intersection du restaurant à celle la plus proche du client.
+- `Restaurant.mongo_id` : `_id` du restaurant dans MongoDB, unique (contrainte). MongoDB reste la source de vérité : Neo4j ne garde que la position et l'intersection la plus proche (`PROCHE_DE`), calculée à l'import (`script_demarage`) et à chaque ajout ou modification par l'admin. L'itinéraire part de cette intersection.
 
 #### Cassandra :
 Modele oriente requetes : une table par facon de lire les donnees (les donnees sont dupliquees entre tables).

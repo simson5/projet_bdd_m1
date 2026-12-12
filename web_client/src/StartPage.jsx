@@ -23,17 +23,15 @@ function SearchAdress() {
     })
     
     navigate(ROUTES.ACCUEIL);
-    console.log('Texte récupéré :', user.adresse);
 
   };
 
   
-  console.log('🔄 Rendu du composant | État actuel de texte :', user.adresse);
 
   return (
     <div className="search">
       <form onSubmit={handleSubmit}>
-        <input type="text" name="adresse" placeholder="Enter votre adresse" defaultValue={user.adresse || ''} />
+        <input type="text" name="adresse" placeholder="Entrez votre adresse à Tours (ex : 12 rue Nationale)" defaultValue={user.adresse || ''} />
       <button type="submit">
         rechercher <Search size={12} />
       </button>

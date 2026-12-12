@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Search, Plus, Pencil, Trash2, Star, ChevronLeft, ChevronRight } from 'lucide-react';
 import { api } from '../api';
+import Livreurs from '../composants/Livreurs';
 import { ROUTES, fiche, modifier } from '../routes';
 
 const TAILLE = 20;
@@ -41,7 +42,7 @@ function ListeRestaurants() {
 
   const supprimer = async (e, r) => {
     e.stopPropagation();
-    if (!window.confirm(`Supprimer « ${r.nom} » ?\n\nLe restaurant, son menu, ses avis (MongoDB) et ses livreurs (Neo4j) seront supprimés. L'historique des commandes (Cassandra) est conservé.`)) return;
+    if (!window.confirm(`Supprimer « ${r.nom} » ?\n\nLe restaurant, son menu, ses avis (MongoDB) et son nœud (Neo4j) seront supprimés. L'historique des commandes (Cassandra) est conservé.`)) return;
     try {
       await api.supprimer(r.id);
       setSucces(`« ${r.nom} » a été supprimé.`);
@@ -63,6 +64,8 @@ function ListeRestaurants() {
 
       {succes && <div className="message succes">{succes}</div>}
       {erreur && <div className="message erreur">{erreur}</div>}
+
+      <Livreurs />
 
       <form className="barre" onSubmit={rechercher}>
         <input placeholder="Rechercher un restaurant par son nom" value={texte} onChange={(e) => setTexte(e.target.value)} />

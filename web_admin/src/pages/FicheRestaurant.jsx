@@ -4,7 +4,6 @@ import { ArrowLeft, MapPin, Star, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { ROUTES, modifier } from '../routes';
 import Menu from '../composants/Menu';
-import Livreurs from '../composants/Livreurs';
 
 function FicheRestaurant() {
   const { id } = useParams();
@@ -29,7 +28,7 @@ function FicheRestaurant() {
   };
 
   const supprimer = async () => {
-    if (!window.confirm(`Supprimer « ${resto.nom} » ?\n\nLe restaurant, son menu, ses avis (MongoDB) et ses livreurs (Neo4j) seront supprimés. L'historique des commandes (Cassandra) est conservé.`)) return;
+    if (!window.confirm(`Supprimer « ${resto.nom} » ?\n\nLe restaurant, son menu, ses avis (MongoDB) et son nœud (Neo4j) seront supprimés. L'historique des commandes (Cassandra) est conservé.`)) return;
     try {
       await api.supprimer(id);
       navigate(ROUTES.RESTAURANTS, { state: { succes: `« ${resto.nom} » a été supprimé.` } });
@@ -75,7 +74,6 @@ function FicheRestaurant() {
       <div className="grille" style={{ gridTemplateColumns: '2fr 1fr', alignItems: 'start' }}>
         <Menu resto={{ ...resto, id }} setResto={setResto} setErreur={setErreur} />
         <div className="grille">
-          <Livreurs idRestaurant={id} setErreur={setErreur} />
           <div className="carte">
             <h2 style={{ marginBottom: 8 }}>Derniers avis</h2>
             {avis.length ? avis.map((x, i) => (

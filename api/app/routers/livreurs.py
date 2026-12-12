@@ -1,12 +1,14 @@
-"""Livreurs : Neo4j pour leur restaurant et leur statut,
-Cassandra pour l'historique GPS (Q5 de cassandra/schema.cql)."""
+"""Livreurs : Neo4j pour leur statut (flotte commune, voir app/neo4j_livreurs.py),
+Cassandra pour l'historique GPS (Q5 de cassandra/schema.cql).
 
-from datetime import date, datetime, timezone
+Pendant une livraison, les points GPS sont ecrits par la simulation (app/simulation.py) ;
+POST /livreurs/{id}/positions reste disponible pour une vraie appli livreur."""
 
-from cassandra.query import UNSET_VALUE
+from datetime import date
+
 from fastapi import APIRouter, Query
 
-from .. import neo4j_livreurs
+from .. import neo4j_livreurs, suivi
 from ..cql import en_dict, preparer
 from ..db import CassandraDep, Neo4jDep
 from ..parametres import IdLivreur
@@ -14,43 +16,23 @@ from ..schemas import EtatLivreur, JourneeLivreur, PositionGPS
 
 router = APIRouter(prefix="/livreurs", tags=["Livreurs (Neo4j + Cassandra)"])
 
-# Requêtes CQL (colonnes : voir cassandra/schema.cql)
-INS_POS_LIVREUR = (
-    "INSERT INTO positions_par_livreur (id_livreur, jour, temps, id_commande, latitude, longitude) "
-    "VALUES (?, ?, ?, ?, ?, ?)"
-)
-INS_POS_COMMANDE = (
-    "INSERT INTO positions_par_commande (id_commande, temps, id_livreur, latitude, longitude) "
-    "VALUES (?, ?, ?, ?, ?)"
-)
+# Requête CQL (colonnes : voir cassandra/schema.cql)
 Q5 = "SELECT temps, latitude, longitude FROM positions_par_livreur WHERE id_livreur = ? AND jour = ?"
 
 
-@router.put("/{id_livreur}", status_code=204, summary="Rattacher un livreur a son restaurant / changer son statut (Neo4j)")
+@router.put("/{id_livreur}", status_code=204, summary="Ajouter un livreur a la flotte / changer son statut (Neo4j)")
 def maj_livreur(neo4j: Neo4jDep, id_livreur: IdLivreur, etat: EtatLivreur):
-    """`MERGE (:Livreur {id})` avec son `id_restaurant` et son statut."""
-    neo4j_livreurs.maj_livreur(neo4j, str(id_livreur), etat.id_restaurant, etat.statut.value)
+    """`MERGE (:Livreur {id}) SET statut`. La flotte de depart est creee au demarrage de l'API
+    (`NB_LIVREURS`, 10 par defaut)."""
+    neo4j_livreurs.maj_livreur(neo4j, str(id_livreur), etat.statut.value)
 
 
 @router.post("/{id_livreur}/positions", status_code=204, summary="Point GPS (Cassandra, chaque seconde)")
 def envoyer_position(cassandra: CassandraDep, id_livreur: IdLivreur, point: PositionGPS):
     """Ecrit dans `positions_par_livreur` (toujours) et dans
     `positions_par_commande` (seulement si `id_commande` est renseigne)."""
-    temps = point.temps or datetime.now(timezone.utc)
-    if temps.tzinfo is None:  # une date sans fuseau est considérée UTC
-        temps = temps.replace(tzinfo=timezone.utc)
-    lat, lon = point.position.latitude, point.position.longitude
-
-    # 2 écritures asynchrones (partitions différentes : pas de BATCH), puis on attend les 2
-    futurs = [cassandra.execute_async(
-        preparer(cassandra, INS_POS_LIVREUR),
-        (id_livreur, temps.astimezone(timezone.utc).date(), temps, point.id_commande or UNSET_VALUE, lat, lon),
-    )]
-    if point.id_commande:
-        futurs.append(cassandra.execute_async(
-            preparer(cassandra, INS_POS_COMMANDE), (point.id_commande, temps, id_livreur, lat, lon)))
-    for f in futurs:
-        f.result()
+    suivi.ecrire_position(cassandra, id_livreur, point.position.latitude, point.position.longitude,
+                          point.id_commande, point.temps)
 
 
 @router.get(

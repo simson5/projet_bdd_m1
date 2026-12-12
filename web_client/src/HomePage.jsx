@@ -41,10 +41,10 @@ function HomePage() {
             setNearbyRestos([]);
             return;
         }
-        apiService.getNearby(user.adresse).then((data) => {
+        apiService.getNearby(user.adresse_geo?.position).then((data) => {
             setNearbyRestos(data);
         });
-    }, [user?.adresse, hasAddress]);
+    }, [user?.adresse_geo?.position, hasAddress]);
 
     if (loading) return <p>Chargement des restaurants...</p>;
 

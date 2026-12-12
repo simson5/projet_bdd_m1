@@ -45,11 +45,6 @@ function DishModal({ dish, onClose }) {
                         </span>
                     </div>
 
-                    <div className="dish-modal-meta">
-                        <span>⭐ {/* {dish.rating} */ }</span>
-                        {/* {dish.calories && <span>🔥 {dish.calories} kcal</span>} */}
-                    </div>
-
                     {dish.description && (
                         <p className="dish-modal-desc">{dish.description}</p>
                     )}

@@ -5,17 +5,23 @@ Lancement (depuis le dossier api/) :
 Documentation interactive (Swagger) : http://localhost:8000/docs
 """
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import db
+from . import config, db, neo4j_livreurs
 from .routers import admin, commandes, livreurs, restaurants
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.connecter()  # au demarrage
+    try:
+        n = neo4j_livreurs.initialiser_flotte(db.bases.neo4j, config.NB_LIVREURS)
+        logging.getLogger("uvicorn.error").info("Flotte de livreurs prete : %s livreurs disponibles", n)
+    except Exception:
+        logging.getLogger("uvicorn.error").exception("Flotte de livreurs non initialisee (Neo4j ?)")
     yield
     db.fermer()  # a l'arret
 
@@ -26,21 +32,25 @@ API de livraison de repas a Tours, projet M1 ISA (Data Storage and management).
 | Base | Role |
 |---|---|
 | **MongoDB** | catalogue : restaurants, menus, avis |
-| **Neo4j** | reseau routier de Tours, livreurs, restaurants : recherche du livreur le plus proche |
+| **Neo4j** | reseau routier de Tours, restaurants, livreurs : itineraire restaurant -> client (plus court chemin) |
 | **Cassandra** | commandes, statuts, positions GPS (ecritures massives, historique) |
 
 Pas de compte client : un client est un simple UUID.
 
-**Tester** : chargez les donnees d'exemple (voir `TUTO.md`), puis *Try it out* sur une route.
-Les listes deroulantes d'exemples reprennent les id de `mongo/exemple.js` et `cassandra/exemple.cql`.
-Une route pas encore codee repond `501`.
+**Une commande** (`POST /commandes`) : Mongo verifie le restaurant et les prix, Neo4j prend un livreur
+disponible au hasard, Cassandra enregistre la commande. Neo4j calcule ensuite l'itineraire et la livraison
+est simulee : statuts puis un point GPS par seconde dans Cassandra, jusqu'a `ARRIVE`.
+
+**Tester** : les restaurants sont importes d'OpenStreetMap au premier `docker compose up`.
+Prendre un vrai id avec `GET /restaurants` (les id d'exemple des listes deroulantes viennent de
+`mongo/exemple.js` et n'existent pas dans cette base).
 """
 
 TAGS = [
     {"name": "Restaurants (MongoDB)", "description": "Catalogue, menus et avis. Requetes R1 a R7 de `mongo/exemple.js`."},
     {"name": "Commandes (Cassandra)", "description": "Commandes, statuts et suivi GPS. Requetes Q1 a Q4b de `cassandra/schema.cql`."},
-    {"name": "Livreurs (Neo4j + Cassandra)", "description": "Recherche du livreur (Neo4j, section 7 du notebook) et historique GPS (Q5)."},
-    {"name": "Administration (MongoDB + Neo4j)", "description": "Ajouter / modifier / supprimer des restaurants, gerer les menus et les livreurs (front `web_admin`)."},
+    {"name": "Livreurs (Neo4j + Cassandra)", "description": "Flotte de livreurs (Neo4j), points GPS et historique (Q5)."},
+    {"name": "Administration (MongoDB + Neo4j)", "description": "Ajouter / modifier / supprimer des restaurants, gerer les menus, voir la flotte de livreurs (front `web_admin`)."},
     {"name": "Sante", "description": "Etat des connexions aux bases."},
 ]
 
