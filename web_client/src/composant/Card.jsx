@@ -15,9 +15,12 @@ function RestaurantCard({ resto }) {
         >
             {/* <img src={resto.image} alt={resto.nom} className="card-img" /> */}
             <h4>{resto.nom}</h4>
+            {resto.types_cuisine?.length > 0 && (
+                <p className="sub-text">{resto.types_cuisine.slice(0, 3).join(' · ')}</p>
+            )}
             <div className="card-footer">
-                <span>⭐ {resto.rating ?? 0.0}</span>
-                <span>🕒 {resto.deliveryTime ?? 0.0}</span>
+                <span>⭐ {resto.note?.nb_avis ? `${resto.note.moyenne.toFixed(1)} (${resto.note.nb_avis})` : 'nouveau'}</span>
+                {resto.distance_m != null && <span>📍 {(resto.distance_m / 1000).toFixed(1)} km</span>}
             </div>
         </div>
     );
@@ -63,7 +66,6 @@ function DishCard({ dish, showRestaurant = true }) {
                 <div className="dish-card-bottom">
                     <div className="card-footer">
                         <span className="dish-price">{Number(dish.prix ?? 0).toFixed(2)} €</span>
-                        <span>⭐{/*  {dish.rating} */ }</span>
                     </div>
 
                     <button

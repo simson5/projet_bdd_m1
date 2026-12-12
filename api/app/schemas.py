@@ -200,6 +200,15 @@ class EvenementStatut(BaseModel):
     position: Position | None = None
 
 
+class Itineraire(BaseModel):
+    """Trajet restaurant -> client calcule dans Neo4j."""
+
+    distance_m: float
+    duree_s: int  # a la vitesse de la simulation
+    methode: str  # "Dijkstra (Neo4j GDS)", "shortestPath (Cypher)" ou "vol d'oiseau"
+    points: list[Position]  # restaurant, intersections traversees, client
+
+
 class PointGPS(BaseModel):
     temps: datetime
     latitude: float
@@ -215,14 +224,11 @@ class StatutLivreur(str, Enum):
 
 
 class EtatLivreur(BaseModel):
-    """Livreur d'un restaurant : cree (ou met a jour) son noeud Neo4j."""
+    """Cree (ou met a jour) un livreur de la flotte : noeud Neo4j `(:Livreur {id, statut})`."""
 
-    id_restaurant: str = Field(pattern=r"^[0-9a-f]{24}$")  # _id MongoDB
     statut: StatutLivreur = StatutLivreur.disponible
 
-    model_config = ConfigDict(
-        json_schema_extra={"examples": [{"id_restaurant": "665f1c2e9b1e8a3d4c5b6a71", "statut": "disponible"}]}
-    )
+    model_config = ConfigDict(json_schema_extra={"examples": [{"statut": "disponible"}]})
 
 
 class PositionGPS(BaseModel):

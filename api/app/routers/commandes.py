@@ -12,7 +12,7 @@ from bson.decimal128 import Decimal128
 from cassandra.query import UNSET_VALUE, BatchStatement, BatchType
 from fastapi import APIRouter, HTTPException, Query
 
-from .. import neo4j_livreurs
+from .. import itineraire, neo4j_livreurs, simulation, suivi
 from ..cql import en_dict, preparer
 from ..db import CassandraDep, MongoDep, Neo4jDep
 from ..parametres import IdClient, IdCommande, erreur
@@ -22,6 +22,7 @@ from ..schemas import (
     CommandeCreation,
     CommandeResume,
     EvenementStatut,
+    Itineraire,
     PointGPS,
 )
 
@@ -39,11 +40,7 @@ Q4B = (
     "WHERE id_commande = ? ORDER BY temps DESC LIMIT 1"
 )
 EXISTE = "SELECT id_livreur FROM commandes WHERE id_commande = ?"
-MAJ_STATUT = "UPDATE commandes SET statut = ? WHERE id_commande = ?"
-INS_STATUT = (
-    "INSERT INTO statuts_par_commande (id_commande, temps, statut, id_livreur, position) "
-    "VALUES (?, ?, ?, ?, ?)"
-)
+INS_STATUT = suivi.INS_STATUT
 INS_COMMANDE = (
     "INSERT INTO commandes (id_commande, date_commande, id_client, id_restaurant, nom_restaurant, "
     "id_livreur, adresse_livraison, plats, prix_total, statut) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
@@ -61,6 +58,12 @@ def _commande_existante(cassandra, id_commande):
     if ligne is None:
         raise HTTPException(404, "Commande introuvable")
     return ligne
+
+
+def _position_resto(resto):
+    """Document MongoDB -> (lat, lon). GeoJSON : coordinates = [longitude, latitude]."""
+    lon, lat = resto["adresse"]["position"]["coordinates"]
+    return lat, lon
 
 
 def enregistrer_commande(cassandra, id_client, id_restaurant, nom_restaurant, adresse, lignes, id_livreur=None):
@@ -99,7 +102,7 @@ def enregistrer_commande(cassandra, id_client, id_restaurant, nom_restaurant, ad
     responses={
         **erreur(404, "Restaurant ou plat introuvable"),
         **erreur(409, "Restaurant ferme ou plat indisponible"),
-        **erreur(503, "Aucun livreur disponible dans ce restaurant"),
+        **erreur(503, "Aucun livreur disponible"),
     },
 )
 def passer_commande(
@@ -110,9 +113,11 @@ def passer_commande(
 ):
     """1. **MongoDB** : restaurant ouvert ? plats disponibles ? On relit le nom
        et le prix de chaque plat (le client n'envoie que les id) et on calcule le total.
-    2. **Neo4j** : un livreur disponible de ce restaurant, qui passe `en_livraison`.
+    2. **Neo4j** : un livreur `disponible` pris au hasard dans la flotte, qui passe `en_livraison`.
     3. **Cassandra** : BATCH dans `commandes`, `commandes_par_client` et
-       `statuts_par_commande` (statut `CREEE`)."""
+       `statuts_par_commande` (statut `CREEE`).
+    4. **Neo4j** : itineraire restaurant -> client (plus court chemin), puis la livraison
+       est simulee (statuts + un point GPS par seconde, voir `app/simulation.py`)."""
     # 1. MongoDB : restaurant ouvert, plats disponibles, nom et prix relus
     resto = mongo.restaurants.find_one({"_id": ObjectId(commande.id_restaurant)})
     if resto is None:
@@ -130,19 +135,26 @@ def passer_commande(
         prix = plat["prix"].to_decimal() if isinstance(plat["prix"], Decimal128) else Decimal(str(plat["prix"]))
         lignes.append({"id_plat": l.id_plat, "nom": plat["nom"], "prix_unitaire": prix, "quantite": l.quantite})
 
-    # 2. Neo4j : un livreur disponible de CE restaurant, passé `en_livraison`
-    id_livreur = neo4j_livreurs.reserver_livreur(neo4j, commande.id_restaurant)
+    # 2. Neo4j : un livreur disponible (au hasard), passé `en_livraison`
+    id_livreur = neo4j_livreurs.reserver_livreur(neo4j)
     if id_livreur is None:
-        raise HTTPException(503, "Aucun livreur disponible dans ce restaurant")
+        raise HTTPException(503, "Aucun livreur disponible, reessayez dans un instant")
 
     # 3. Cassandra : si l'écriture échoue, on rend le livreur
     try:
-        return enregistrer_commande(
+        cree = enregistrer_commande(
             cassandra, commande.id_client, commande.id_restaurant, resto["nom"],
             commande.adresse_livraison, lignes, UUID(id_livreur))
     except Exception:
         neo4j_livreurs.liberer_livreur(neo4j, id_livreur)
         raise
+
+    # 4. Neo4j : itinéraire, puis livraison simulée en arrière-plan
+    trajet = itineraire.calculer(
+        neo4j, commande.id_restaurant, _position_resto(resto),
+        (commande.adresse_livraison.position.latitude, commande.adresse_livraison.position.longitude))
+    simulation.lancer(cassandra, neo4j, cree["id_commande"], UUID(id_livreur), trajet)
+    return cree
 
 
 @router.get(
@@ -201,16 +213,9 @@ def changer_statut(
     id_livreur = _commande_existante(cassandra, id_commande).id_livreur
     statut = changement.statut.value
     p = changement.position
-    position = (p.latitude, p.longitude) if p else UNSET_VALUE
-
-    batch = BatchStatement(batch_type=BatchType.LOGGED)
-    batch.add(preparer(cassandra, MAJ_STATUT), (statut, id_commande))
-    batch.add(preparer(cassandra, INS_STATUT),
-              (id_commande, datetime.now(timezone.utc), statut, id_livreur or UNSET_VALUE, position))
-    cassandra.execute(batch)
-
     if id_livreur and statut in ("ARRIVE", "ANNULEE"):  # le livreur est de nouveau libre
         neo4j_livreurs.liberer_livreur(neo4j, str(id_livreur))
+    suivi.ajouter_statut(cassandra, id_commande, statut, id_livreur, (p.latitude, p.longitude) if p else None)
 
 
 @router.get(
@@ -224,6 +229,30 @@ def trajet_commande(cassandra: CassandraDep, id_commande: IdCommande):
     _commande_existante(cassandra, id_commande)
     lignes = cassandra.execute(preparer(cassandra, Q4), (id_commande,))
     return [en_dict(l) for l in lignes]
+
+
+@router.get(
+    "/commandes/{id_commande}/itineraire",
+    response_model=Itineraire,
+    summary="Itineraire restaurant -> client (Neo4j, plus court chemin)",
+    responses=INTROUVABLE,
+)
+def itineraire_commande(cassandra: CassandraDep, mongo: MongoDep, neo4j: Neo4jDep, id_commande: IdCommande):
+    """**Cassandra** (Q1) : restaurant et adresse de livraison de la commande.
+    **MongoDB** : position du restaurant.
+    **Neo4j** : Dijkstra sur le reseau routier de Tours (`ROUTE.length`), du croisement
+    le plus proche du restaurant (`PROCHE_DE`) a celui le plus proche du client.
+
+    `duree_s` : duree du trajet a la vitesse de la simulation. Le livreur part au statut `DEPART`."""
+    ligne = cassandra.execute(preparer(cassandra, Q1), (id_commande,)).one()
+    if ligne is None:
+        raise HTTPException(404, "Commande introuvable")
+    resto = mongo.restaurants.find_one({"_id": ObjectId(ligne.id_restaurant)}, {"adresse.position": 1})
+    pos = ligne.adresse_livraison.position
+    if resto is None:  # restaurant supprime depuis : on part de l'adresse du client
+        return itineraire.calculer(neo4j, ligne.id_restaurant, (pos.latitude, pos.longitude),
+                                   (pos.latitude, pos.longitude))
+    return itineraire.calculer(neo4j, ligne.id_restaurant, _position_resto(resto), (pos.latitude, pos.longitude))
 
 
 @router.get(

@@ -1,9 +1,10 @@
-"""Administration : ajouter / modifier / supprimer des restaurants, gerer les menus et les livreurs.
+"""Administration : ajouter / modifier / supprimer des restaurants, gerer les menus, voir les livreurs.
 
 Un restaurant vit dans 2 bases :
 - **MongoDB** (source de verite) : fiche, adresse, menu ;
 - **Neo4j** : noeud `(:Restaurant {mongo_id})` relie a l'intersection la plus proche
-  (`PROCHE_DE`) + ses livreurs `(:Livreur {id_restaurant})`.
+  (`PROCHE_DE`), point de depart des itineraires.
+Les livreurs forment une flotte commune (pas rattachee a un restaurant) : voir app/neo4j_livreurs.py.
 Chaque route qui touche l'adresse ou l'existence d'un restaurant met donc les 2 bases a jour.
 L'historique des commandes (Cassandra) n'est jamais supprime.
 """
@@ -13,15 +14,13 @@ import os
 import re
 import urllib.parse
 import urllib.request
-from uuid import uuid4
-
 from bson import ObjectId
 from bson.decimal128 import Decimal128
 from fastapi import APIRouter, HTTPException, Query
 
 from .. import neo4j_livreurs
 from ..db import MongoDep, Neo4jDep
-from ..parametres import IdLivreur, IdPlat, IdRestaurant, erreur
+from ..parametres import IdPlat, IdRestaurant, erreur
 from ..schemas import (
     AdresseTrouvee,
     LivreurAdmin,
@@ -59,13 +58,6 @@ def _placer_dans_neo4j(neo4j, id_restaurant, nom, lat, lon):
         ).single()
     return (rec["osmid"], round(rec["d"], 1)) if rec else (None, None)
 
-
-def _livreurs(neo4j, id_restaurant):
-    with neo4j.session() as s:
-        return s.run(
-            "MATCH (l:Livreur {id_restaurant: $id}) RETURN l.id AS id, l.statut AS statut ORDER BY l.id",
-            id=id_restaurant,
-        ).data()
 
 
 # --- Mongo -> format de l'API -----------------------------------------------------
@@ -167,21 +159,19 @@ def modifier(mongo: MongoDep, neo4j: Neo4jDep, id_restaurant: IdRestaurant, rest
     "/restaurants/{id_restaurant}",
     status_code=204,
     summary="Supprimer un restaurant (MongoDB + Neo4j)",
-    responses={**INTROUVABLE, **erreur(409, "Un livreur de ce restaurant est en livraison")},
+    responses=INTROUVABLE,
 )
 def supprimer(mongo: MongoDep, neo4j: Neo4jDep, id_restaurant: IdRestaurant):
-    """Refuse si une livraison est en cours. Sinon supprime :
+    """Supprime :
     - **MongoDB** : le restaurant et ses avis ;
-    - **Neo4j** : le noeud `Restaurant` et ses livreurs.
+    - **Neo4j** : le noeud `Restaurant` (et son lien `PROCHE_DE`).
 
-    Les commandes passees restent dans **Cassandra** (historique, litiges)."""
+    Les commandes passees restent dans **Cassandra** (historique, litiges) ;
+    une livraison deja en route va au bout (son itineraire est deja calcule)."""
     oid = ObjectId(id_restaurant)
     if mongo.restaurants.count_documents({"_id": oid}, limit=1) == 0:
         raise HTTPException(404, "Restaurant introuvable")
-    if any(l["statut"] == "en_livraison" for l in _livreurs(neo4j, id_restaurant)):
-        raise HTTPException(409, "Un livreur de ce restaurant est en livraison")
     with neo4j.session() as s:
-        s.run("MATCH (l:Livreur {id_restaurant: $id}) DETACH DELETE l", id=id_restaurant)
         s.run("MATCH (r:Restaurant {mongo_id: $id}) DETACH DELETE r", id=id_restaurant)
     mongo.avis.delete_many({"id_restaurant": oid})
     mongo.restaurants.delete_one({"_id": oid})
@@ -232,33 +222,10 @@ def supprimer_plat(mongo: MongoDep, id_restaurant: IdRestaurant, id_plat: IdPlat
 
 
 # --- Livreurs (Neo4j) -------------------------------------------------------------
-@router.get("/restaurants/{id_restaurant}/livreurs", response_model=list[LivreurAdmin], summary="Livreurs d'un restaurant (Neo4j)")
-def livreurs(neo4j: Neo4jDep, id_restaurant: IdRestaurant):
-    return _livreurs(neo4j, id_restaurant)
-
-
-@router.post("/restaurants/{id_restaurant}/livreurs", status_code=201, response_model=LivreurAdmin,
-             summary="Ajouter un livreur a un restaurant (Neo4j)", responses=INTROUVABLE)
-def ajouter_livreur(mongo: MongoDep, neo4j: Neo4jDep, id_restaurant: IdRestaurant):
-    """Cree un `(:Livreur {id, id_restaurant, statut: 'disponible'})` avec un nouvel UUID
-    (meme UUID ensuite dans Cassandra pour ses positions GPS)."""
-    if mongo.restaurants.count_documents({"_id": ObjectId(id_restaurant)}, limit=1) == 0:
-        raise HTTPException(404, "Restaurant introuvable")
-    id_livreur = str(uuid4())
-    neo4j_livreurs.maj_livreur(neo4j, id_livreur, id_restaurant, "disponible")
-    return {"id": id_livreur, "statut": "disponible"}
-
-
-@router.delete("/livreurs/{id_livreur}", status_code=204, summary="Supprimer un livreur (Neo4j)",
-               responses={**erreur(404, "Livreur introuvable"), **erreur(409, "Livreur en livraison")})
-def supprimer_livreur(neo4j: Neo4jDep, id_livreur: IdLivreur):
-    with neo4j.session() as s:
-        rec = s.run("MATCH (l:Livreur {id: $id}) RETURN l.statut AS statut", id=str(id_livreur)).single()
-        if rec is None:
-            raise HTTPException(404, "Livreur introuvable")
-        if rec["statut"] == "en_livraison":
-            raise HTTPException(409, "Livreur en livraison")
-        s.run("MATCH (l:Livreur {id: $id}) DETACH DELETE l", id=str(id_livreur))
+@router.get("/livreurs", response_model=list[LivreurAdmin], summary="Flotte de livreurs et leur statut (Neo4j)")
+def livreurs(neo4j: Neo4jDep):
+    """Flotte commune creee au demarrage (`NB_LIVREURS`). Pour en ajouter : `PUT /livreurs/{id}`."""
+    return neo4j_livreurs.flotte(neo4j)
 
 
 # --- Geocodage --------------------------------------------------------------------

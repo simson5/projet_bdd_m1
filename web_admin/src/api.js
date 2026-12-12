@@ -40,10 +40,8 @@ export const api = {
   supprimerPlat: (id, idPlat) => appel('DELETE', `/admin/restaurants/${id}/plats/${idPlat}`),
   disponibilite: (id, idPlat, disponible) => appel('PATCH', `/restaurants/${id}/plats/${idPlat}`, { disponible }),
 
-  // Livreurs (Neo4j)
-  livreurs: (id) => appel('GET', `/admin/restaurants/${id}/livreurs`),
-  ajouterLivreur: (id) => appel('POST', `/admin/restaurants/${id}/livreurs`),
-  supprimerLivreur: (idLivreur) => appel('DELETE', `/admin/livreurs/${idLivreur}`),
+  // Livreurs (Neo4j) : flotte commune, lecture seule
+  livreurs: () => appel('GET', '/admin/livreurs'),
 
   // Avis
   avis: (id) => appel('GET', `/restaurants/${id}/avis?limite=10`),

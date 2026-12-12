@@ -167,15 +167,26 @@ function SearchManyRestaurantOrFood() {
 function Cart() {
     const { user, updateQuantity, removeFromCart, placeOrder } = useContext(UserContext);
     const [isCartOpen, setIsCartOpen] = useState(false);
+    const [envoi, setEnvoi] = useState(false);
+    const [erreur, setErreur] = useState('');
     const navigate = useNavigate();
 
     const totalItems = user.cart.reduce((sum, item) => sum + item.quantity, 0);
-    const totalPrice = user.cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const totalPrice = user.cart.reduce((sum, item) => sum + item.prix * item.quantity, 0);
 
-    const handleOrder = () => {
-        placeOrder();
-        setIsCartOpen(false);
-        navigate(ROUTES.COMMANDE);
+    // POST /commandes : le prix final est recalcule par l'API a partir de MongoDB
+    const handleOrder = async () => {
+        setErreur('');
+        setEnvoi(true);
+        try {
+            await placeOrder();
+            setIsCartOpen(false);
+            navigate(ROUTES.COMMANDE);
+        } catch (e) {
+            setErreur(e.message);
+        } finally {
+            setEnvoi(false);
+        }
     };
 
     return (
@@ -203,9 +214,9 @@ function Cart() {
                                     {user.cart.map((item) => (
                                         <li key={item.id} className="cart-item">
                                             <div className="cart-item-info">
-                                                <strong>{item.name}</strong>
-                                                <small>{item.restaurantName}</small>
-                                                <span>{(item.price * item.quantity).toFixed(2)} €</span>
+                                                <strong>{item.nom}</strong>
+                                                <small>{item.restaurant_nom}</small>
+                                                <span>{(item.prix * item.quantity).toFixed(2)} €</span>
                                             </div>
                                             <div className="cart-item-controls">
                                                 <button onClick={() => updateQuantity(item.id, -1)}>
@@ -234,8 +245,12 @@ function Cart() {
                                     <span>Total</span>
                                     <strong>{totalPrice.toFixed(2)} €</strong>
                                 </div>
-                                <button className="checkout-btn" onClick={handleOrder}>
-                                    Commander
+                                <small className="cart-adresse">
+                                    Livraison : {user.adresse?.trim() || 'renseignez votre adresse en haut de la page'}
+                                </small>
+                                {erreur && <p className="cart-erreur">{erreur}</p>}
+                                <button className="checkout-btn" onClick={handleOrder} disabled={envoi || !user.adresse?.trim()}>
+                                    {envoi ? 'Envoi de la commande…' : 'Commander'}
                                 </button>
                             </div>
                         )}
@@ -250,7 +265,7 @@ function ActiveOrderButton() {
     const { user } = useContext(UserContext);
     const navigate = useNavigate();
 
-    const orderCount = user?.orders?.length || 0;
+    const orderCount = user?.orders?.length || 0; // commandes passees depuis ce navigateur
     if (orderCount === 0) return null;
 
     return (

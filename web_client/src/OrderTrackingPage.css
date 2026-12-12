@@ -13,8 +13,8 @@
 
 /* Moitié Gauche : Placeholder carte */
 .order-left-panel {
-    background-color: #e2e8f0;
-    border: 2px dashed #94a3b8;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
     border-radius: 16px;
     display: flex;
     align-items: center;
@@ -269,4 +269,123 @@
 .selected-order-card {
     border: 2px solid #0f172a;
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+/* --- Suivi en direct (trajet Neo4j + positions Cassandra) --- */
+.suivi-carte {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: #334155;
+}
+
+.suivi-carte h3 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.suivi-svg {
+    width: 100%;
+    background: #eef2f7;
+    border-radius: 12px;
+}
+
+.suivi-trace {
+    fill: none;
+    stroke: #3b82f6;
+    stroke-width: 4;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.suivi-resto { fill: #f97316; stroke: white; stroke-width: 2; }
+.suivi-client { fill: #16a34a; stroke: white; stroke-width: 2; }
+.suivi-livreur { fill: #111827; stroke: #facc15; stroke-width: 3; transition: cx 1s linear, cy 1s linear; }
+.suivi-texte { font-size: 12px; fill: #334155; font-weight: 600; }
+
+.suivi-info {
+    margin: 0;
+    font-size: 0.85rem;
+    color: #64748b;
+}
+
+.suivi-timer {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 1.05rem;
+}
+
+.suivi-timer.fini { background: #f0fdf4; color: #15803d; }
+.suivi-timer.annule { background: #fef2f2; color: #b91c1c; }
+
+.suivi-etapes {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.suivi-etapes li {
+    display: flex;
+    justify-content: space-between;
+    padding-left: 22px;
+    position: relative;
+    color: #94a3b8;
+}
+
+.suivi-etapes li::before {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 5px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #cbd5e1;
+}
+
+.suivi-etapes li.faite { color: #0f172a; }
+.suivi-etapes li.faite::before { background: #16a34a; }
+
+/* Fenetre de notation a l'arrivee */
+.modal-avis {
+    position: relative;
+    background: white;
+    border-radius: 16px;
+    padding: 28px;
+    width: min(420px, 92vw);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+}
+
+.modal-avis h2 { margin: 0; }
+
+.etoiles {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+}
+
+.etoiles button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 2px;
+}
+
+.modal-avis textarea {
+    min-height: 80px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 8px;
+    font: inherit;
+    resize: vertical;
 }

@@ -18,3 +18,12 @@ CASSANDRA_KEYSPACE = os.environ.get("CASSANDRA_KEYSPACE", "livraison")
 NEO4J_URI = os.environ.get("NEO4J_URI", "bolt://localhost:7687")
 NEO4J_USER = os.environ.get("NEO4J_USER", "neo4j")
 NEO4J_PASSWORD = os.environ.get("NEO4J_PASSWORD", "password")
+
+# Livreurs : une flotte commune (pas rattachee a un restaurant), creee au demarrage
+NB_LIVREURS = int(os.environ.get("NB_LIVREURS", "10"))
+
+# Simulation de la livraison (statuts + un point GPS par seconde dans Cassandra)
+SIMULATION = os.environ.get("SIMULATION", "1") == "1"
+SIMULATION_PREPARATION_S = int(os.environ.get("SIMULATION_PREPARATION_S", "10"))
+# vitesse du livreur en m/s : acceleree pour la demo (15 m/s ~ 54 km/h)
+SIMULATION_VITESSE_MS = float(os.environ.get("SIMULATION_VITESSE_MS", "15"))

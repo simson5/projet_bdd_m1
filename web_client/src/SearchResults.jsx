@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { RestaurantCard, DishCard } from './composant/Card';
+import { RestaurantCard } from './composant/Card';
 import { apiService } from './services/apiService';
 
 function SearchResults() {

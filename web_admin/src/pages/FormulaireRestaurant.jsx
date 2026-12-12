@@ -65,7 +65,7 @@ function FormulaireRestaurant() {
         navigate(fiche(id), { state: { succes: 'Restaurant modifié.' } });
       } else {
         const { id: nouveau } = await api.ajouter(resto);
-        navigate(fiche(nouveau), { state: { succes: 'Restaurant ajouté. Ajoutez maintenant son menu et ses livreurs.' } });
+        navigate(fiche(nouveau), { state: { succes: 'Restaurant ajouté. Ajoutez maintenant son menu.' } });
       }
     } catch (err) {
       setErreur(err.message);
