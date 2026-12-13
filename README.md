@@ -248,6 +248,10 @@ flowchart TD
 
 # Pour aller plus loin
 Nous avons regroupé ici quelques commandes, informations utiles pour pouvoir se passer d'un tuto, faites en bon usage
+
+## Lancement de l'ensemble
+- docker compose up -d --build
+
 ## Pour suivre l'initialisation automatique des bases 
 - docker compose logs -f script_demarage
 
