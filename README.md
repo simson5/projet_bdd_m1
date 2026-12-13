@@ -1,40 +1,37 @@
 # projet BDD : Livraison
-application de livraison, bute est de faire la manipulation des diferent base de donnes
-## techno de BDD:
+Le but ici est de manipuler un ensemble de base de données (NoSQL) de manière à ce qu'elles concourrent à notre mini-plateforme de livraison
+## Technologies utilisées :
 - ``Neo4j`` (graphes)
 - ``MongoDB`` (flexible/JSON)
-- ``Cassandra`` (gro volumes)
-- ``Redis`` (cache)
+- ``Cassandra`` (gros volumes)
 
-``Neo4j`` itineraire plus proche, on retiens un cart de ville avec des point de collect, les rues, carfoures, surcharge de trafique etc.
+``Neo4j`` Utilisé ici pour le réseau routier de Tours, la flotte de livreurs, la recherche d'itinéraire restaurant → client (plus court chemin ...)
 
-``MongoDB`` retiens en JSON les information sur les plats, les resteu et menu.
+``MongoDB`` Retient en JSON les informations sur les plats, les restaurants et menus  (données imbriquées)
 
-``Cassandra`` Historique des commandes, status de livraison, historiques de GPS (règlement des litiges , detection fraude)
-
-``Redis`` Position temps reels de livreurs, pubs + promotions, cache (seesion de connexion etc)
+``Cassandra`` Pour l'historique des commandes, le statut de livraison, les positions GPS
 
 ## Resumé
-### Quand un client passe commande
-1. Il parcourt les restaurants et les menus dans ``MongoDB`` (avec un cache ``Redis`` pour les plus consultés).
-2. Il valide : ``MongoDB`` vérifie le restaurant et relit les prix, ``Neo4j`` prend un livreur disponible au hasard
-   (flotte commune, pas rattachée à un restaurant), la commande est enregistrée dans ``Cassandra``.
+### Quand un client passe une commande
+1. Il parcourt les restaurants et les menus dans ``MongoDB`` .
+2. Il valide : ``MongoDB`` vérifie le restaurant et relit les prix, ``Neo4j`` prend un livreur disponible au hasard, la commande   est enregistrée dans ``Cassandra``.
 3. ``Neo4j`` calcule l'itinéraire restaurant -> client : plus court chemin par les rues (Dijkstra, GDS).
 
 ### Pendant la livraison
-On n'a pas d'application livreur : la livraison est **simulée** par l'API (`api/app/simulation.py`).
-1. Statuts ``CREEE`` -> ``ACCEPTEE`` -> ``EN_PREPARATION`` -> ``DEPART`` -> ``ARRIVE``, archivés dans ``Cassandra``.
-2. Pendant le trajet, le livreur suit l'itinéraire et sa position est écrite chaque seconde dans ``Cassandra``.
+En soi, il n'y a pas d'application mais la simulation de suivi est faite. Ainsi donc on peut noter :
+1. Statuts: ``CREEE`` -> ``ACCEPTEE`` -> ``EN_PREPARATION`` -> ``DEPART`` -> ``ARRIVE``, archivés dans ``Cassandra``.
+2. Pendant le trajet, le livreur "suit l'itinéraire" et sa position est écrite chaque seconde dans ``Cassandra``.
 3. Le client voit le livreur avancer sur la carte et un compte à rebours (dernière position lue dans ``Cassandra``).
 4. À l'arrivée, le livreur redevient disponible (``Neo4j``) et le client note le restaurant : son score est mis à jour dans ``MongoDB``.
 
 ## Distribution et réplication
-...
+Dans ce prototype, on a une instance par base ( volumes Docker pour la persistance). On s'est donc limité à une démonstration de panne certes, mais un déploiment réel (par poursuite du projet) prévoirait:
+- un replica set de 3 noeuds pour MongoDB et Cassandra
+- une instance pour Neo4j vu que le réseau routier changerait rarement et qu'il est facile de le charger depuis OpenStreetMap
 
 ## Mise en œuvre
-... (metre une UML etc)
 
-### Models :
+### Modélisation des bases :
 #### MongoDB :
 Base `livraison`. Schema (validation `$jsonSchema` + index) : [`mongo/schema.js`](mongo/schema.js), exemple de bout en bout : [`mongo/exemple.js`](mongo/exemple.js).
 
@@ -104,7 +101,7 @@ classDiagram
 
 Liens avec les autres bases :
 - `restaurants._id` -> Cassandra `commandes.id_restaurant` ; `menu._id` -> Cassandra `ligne_commande.id_plat`.
-- `adresse.position` (GeoJSON `[longitude, latitude]`, attention a l'ordre) -> point de depart de l'itineraire Neo4j.
+- `adresse.position` (GeoJSON `[longitude, latitude]`, ordre important) -> point de depart de l'itineraire Neo4j.
 - `avis.id_client`, `avis.id_commande` -> UUID Cassandra. ?
 - `restaurants._id` -> Neo4j `Restaurant.mongo_id` (copie par [`neo4j/restaurants.py`](neo4j/restaurants.py)).
 
@@ -113,33 +110,24 @@ Notebook : [`reseau_routier_tours.ipynb`](reseau_routier_tours.ipynb) (import du
 
 ```mermaid
 flowchart LR
-    L(["<b>Livreur</b>
-    id : String
-    statut : String"])
-    I1(["<b>Intersection A</b>
-    osmid : String
-    latitude : Float
-    longitude : Float"])
-    I2(["<b>Intersection B</b>"])
-    R(["<b>Restaurant</b>
-    mongo_id : String
-    nom : String
-    position : Point"])
+    L["Livreur\nid, statut"]
+    I1["Intersection A\nosmid, lat, lon"]
+    I2["Intersection B\nosmid, lat, lon"]
+    R["Restaurant\nmongo_id, nom, position"]
 
-    R -- "<b>[PROCHE_DE]</b>" --> I2
-    I1 -- "<b>[ROUTE]</b>
-    name : String
-    length : Float" --> I2
+    R -- "PROCHE_DE" --> I2
+    I1 -- "ROUTE (length)" --> I2
 ```
+
 - `Intersection.osmid` : identifiant OpenStreetMap, unique (contrainte).
 - `Livreur.id` : même identifiant que `id_livreur` dans Cassandra, unique (contrainte). `statut` : `disponible` ou `en_livraison`.
-- Livreurs : une flotte commune (`NB_LIVREURS`, 10 par défaut) créée au démarrage de l'API, sans position ni restaurant ;
-  une commande prend un livreur `disponible` au hasard (choix d'équipe : simple, pas de recherche par la route).
-- Itinéraire : Dijkstra (GDS, pondéré par `ROUTE.length`) de l'intersection du restaurant à celle la plus proche du client.
+- Livreurs : une flotte commune (`NB_LIVREURS`, 10 par défaut) créée au démarrage de l'API, avec `statut` (`disponible` / `en_livraison`), attribuée aléatoirement parmi les livreurs disponibles.
+  une commande prend un livreur `disponible` au hasard
+- On rappelle ici que les livreurs sont assignés aux restaurants (même position)
 - `Restaurant.mongo_id` : `_id` du restaurant dans MongoDB, unique (contrainte). MongoDB reste la source de vérité : Neo4j ne garde que la position et l'intersection la plus proche (`PROCHE_DE`), calculée à l'import (`script_demarage`) et à chaque ajout ou modification par l'admin. L'itinéraire part de cette intersection.
 
 #### Cassandra :
-Modele oriente requetes : une table par facon de lire les donnees (les donnees sont dupliquees entre tables).
+Modèle orienté requêtes :(les donnees sont dupliquees entre tables).
 Schema complet : [`cassandra/schema.cql`](cassandra/schema.cql), exemple de bout en bout : [`cassandra/exemple.cql`](cassandra/exemple.cql).
 
 | Requete | Table | Cle de partition | Cle de clustering |
@@ -220,9 +208,6 @@ classDiagram
 ```
 PK = cle de partition, CK = cle de clustering. Statuts : `CREEE`, `ACCEPTEE`, `EN_PREPARATION`, `DEPART`, `ARRIVE`, `ANNULEE`.
 
-#### Redis -> promo (a voire)
-
---
 
 ### Architecture
 ```mermaid
@@ -253,8 +238,6 @@ flowchart TD
 
 
 
-
-
 # les membres:
 - Amine
 - Claver
@@ -262,16 +245,48 @@ flowchart TD
 - Romain
 - Simoni
 
-# TODO (✅ | ...)
-- creation de BDD ``MongoDB``
-- creation de BDD ``Cassandra``
-- creation de BDD ``Redis``
-- creation de BDD ``Neo4j``
-- API (par bdd ou 1 pour tout les bdd)
-- Application
+
+# Pour aller plus loin
+Nous avons regroupé ici quelques commandes, informations utiles pour pouvoir se passer d'un tuto, faites en bon usage
+## Pour suivre l'initialisation automatique des bases 
+- docker compose logs -f script_demarage
+
+## Pour accéder aux interfaces 
+- Web Client : http://localhost:5173
+- 
+- Web Admin : http://localhost:5174
+- 
+- API (Swagger) : http://localhost:8000/docs
+- 
+- Neo4j Browser : http://localhost:7474
+
+## Arrêter les conteneurs
+- docker compose down
+
+## Tout réinitialiser ( quand ça commence à ...)
+- docker compose down -v && docker compose up -d --build
+
+## Simuler une panne d'une base puis la relancer (ex: cassndra)
+- docker compose stop cassandra
+- docker compose start cassandra
 
 
-# script de recup des donnes ( a deplacer a meileur endrois cette chapitre)
+### Et sur ce, vous êtes assez outillés 
+### Nous vous souhaitons bonne expérimentation !!!
+
+
+
+
+
+
+
+
+
+
+
+
+
+## script de recup des donnes ( a deplacer a meileur endrois cette chapitre)
 liens de wiki : 
 ```
 https://wiki.openstreetmap.org/wiki/Overpass_API
