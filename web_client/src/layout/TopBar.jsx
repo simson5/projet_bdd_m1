@@ -1,8 +1,8 @@
 import './TopBar.css';
-import { useState, useContext, useEffect } from 'react';
+import { useState, useContext, useEffect, useRef } from 'react';
 import { UserContext } from '../context/UserContext.jsx';
 import { ShoppingBasket, Search, MapPin, Trash2, Plus, Minus, X, Bike } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { ROUTES } from '../routes';
 import { apiService } from '../services/apiService.js';
 
@@ -11,7 +11,9 @@ function TopBar() {
     return (
         <div className="top-bar">
             <MenuBurger />
-            <p>Logo</p>
+            <Link to={ROUTES.ACCUEIL} className="logo-link">
+                <p>Logo</p>
+            </Link>
             <Location />
             <div className="search-container">
                 <SearchManyRestaurantOrFood />
@@ -98,10 +100,31 @@ function SearchManyRestaurantOrFood() {
     const [showDropdown, setShowDropdown] = useState(false);
     const navigate = useNavigate();
 
+    const searchContainerRef = useRef(null);
+    const ignoreNextFetch = useRef(false);
+
+    // Ferme la liste si on clique en dehors du composant
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (searchContainerRef.current && !searchContainerRef.current.contains(event.target)) {
+                setShowDropdown(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
     // Déclenche la recherche de suggestions avec un délai (Debounce)
     useEffect(() => {
+        if (ignoreNextFetch.current) {
+            ignoreNextFetch.current = false;
+            return;
+        }
+
         if (texte.trim().length < 2) {
             setSuggestions([]);
+            setShowDropdown(false);
             return;
         }
 
@@ -126,13 +149,14 @@ function SearchManyRestaurantOrFood() {
 
     // Quand on clique sur une proposition dans la liste déroulante
     const handleSelectSuggestion = (suggestion) => {
+        ignoreNextFetch.current = true;
         setTexte(suggestion.nom);
         setShowDropdown(false);
         navigate(`/recherche?q=${encodeURIComponent(suggestion.nom)}`);
     };
 
     return (
-        <div className="search-many-restaurant-food" style={{ position: 'relative' }}>
+        <div ref={searchContainerRef} className="search-many-restaurant-food" style={{ position: 'relative' }}>
             <form onSubmit={handleSubmit}>
                 <input
                     type="text"

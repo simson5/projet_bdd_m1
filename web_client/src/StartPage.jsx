@@ -33,7 +33,7 @@ function SearchAdress() {
       <form onSubmit={handleSubmit}>
         <input type="text" name="adresse" placeholder="Entrez votre adresse à Tours (ex : 12 rue Nationale)" defaultValue={user.adresse || ''} />
       <button type="submit">
-        rechercher <Search size={12} />
+        rechercher <Search size={16} />
       </button>
       </form>
       

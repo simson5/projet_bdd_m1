@@ -16,13 +16,6 @@ docker compose exec mongo mongosh --eval "db.runCommand({ping: 1})"
 
 <br>
 
-tester redis:
-```
-docker compose exec redis redis-cli ping
-```
-
-<br>
-
 tester cassandra:
 ```
 docker compose exec cassandra nodetool status
@@ -131,3 +124,17 @@ uvicorn app.main:app --reload
 - documentation interactive (Swagger) : http://localhost:8000/docs
 - verifier que l'API joint les 3 bdd : http://localhost:8000/sante
 - les routes pas encore codees repondent `501 Route pas encore implementee`
+
+# comment tester web admin et web client
+
+# web admin
+aller sur navigator et taper url suivant
+```
+http://localhost:5174/
+```
+
+# web client
+aller sur navigator et taper url suivant
+```
+http://localhost:5173/
+```

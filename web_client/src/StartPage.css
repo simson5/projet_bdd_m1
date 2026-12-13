@@ -1,23 +1,102 @@
-.search {
-    background-color: blue;
-    padding: 10px;
-}
-
+/* Conteneur principal qui prend tout l'écran */
 .start-page {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    background-color: red;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 24px;
+  background-color: #f4f6f8; /* Fond gris très doux */
+  font-family: system-ui, -apple-system, sans-serif;
 }
 
+/* Bloc de recherche d'adresse */
+.search {
+  background-color: #ffffff;
+  padding: 28px;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  width: 100%;
+  max-width: 420px;
+}
+
+.search form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Champ de saisie de l'adresse */
+.search input {
+  padding: 12px 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.search input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+/* Bouton principal "Rechercher" */
+.search button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  background-color: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  text-transform: capitalize;
+  transition: background-color 0.2s;
+}
+
+.search button:hover {
+  background-color: #1d4ed8;
+}
+
+/* Séparateur vertical */
 .ligne-verticale {
-  border-left: 2px solid #333;
-  height: 120px;
-  margin: 10px;
+  width: 1px;
+  height: 110px;
+  background-color: #d1d5db;
 }
 
-.adresse-ignorer {
-    background-color: green;
-    padding: 10px;
+/* Bouton secondaire "Accéder sans adresse" */
+.adresse-ignorer button {
+  padding: 12px 20px;
+  background-color: #ffffff;
+  color: #374151;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.adresse-ignorer button:hover {
+  background-color: #f9fafb;
+  border-color: #9ca3af;
+}
+
+/* Adaptation mobile : empile les éléments sur petit écran */
+@media (max-width: 768px) {
+  .start-page {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .ligne-verticale {
+    width: 120px;
+    height: 1px;
+  }
 }
