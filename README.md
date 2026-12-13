@@ -123,7 +123,6 @@ flowchart LR
 - `Livreur.id` : même identifiant que `id_livreur` dans Cassandra, unique (contrainte). `statut` : `disponible` ou `en_livraison`.
 - Livreurs : une flotte commune (`NB_LIVREURS`, 10 par défaut) créée au démarrage de l'API, avec `statut` (`disponible` / `en_livraison`), attribuée aléatoirement parmi les livreurs disponibles.
   une commande prend un livreur `disponible` au hasard
-- On rappelle ici que les livreurs sont assignés aux restaurants (même position)
 - `Restaurant.mongo_id` : `_id` du restaurant dans MongoDB, unique (contrainte). MongoDB reste la source de vérité : Neo4j ne garde que la position et l'intersection la plus proche (`PROCHE_DE`), calculée à l'import (`script_demarage`) et à chaque ajout ou modification par l'admin. L'itinéraire part de cette intersection.
 
 #### Cassandra :
@@ -260,11 +259,8 @@ Nous avons regroupé ici quelques commandes, informations utiles pour pouvoir se
 
 ## Pour accéder aux interfaces 
 - Web Client : http://localhost:5173
-- 
-- Web Admin : http://localhost:5174
-- 
+- Web Admin : http://localhost:5174 
 - API (Swagger) : http://localhost:8000/docs
-- 
 - Neo4j Browser : http://localhost:7474
 
 ## Arrêter les conteneurs
@@ -273,7 +269,7 @@ Nous avons regroupé ici quelques commandes, informations utiles pour pouvoir se
 ## Tout réinitialiser ( quand ça commence à ...)
 - docker compose down -v && docker compose up -d --build
 
-## Simuler une panne d'une base puis la relancer (ex: cassndra)
+## Arrêter une base puis la relancer (ex: cassndra)
 - docker compose stop cassandra
 - docker compose start cassandra
 
