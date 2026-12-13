@@ -252,12 +252,9 @@ Nous avons regroupé ici quelques commandes, informations utiles pour pouvoir se
 - docker compose logs -f script_demarage
 
 ## Pour accéder aux interfaces 
-- Web Client : http://localhost:5173
-- 
+- Web Client : http://localhost:5173 
 - Web Admin : http://localhost:5174
-- 
 - API (Swagger) : http://localhost:8000/docs
-- 
 - Neo4j Browser : http://localhost:7474
 
 ## Arrêter les conteneurs
